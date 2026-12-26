@@ -14,10 +14,10 @@ struct TopBar: View {
                 }
                 .help("Open a local movie (⌘O)")
                 Button(action: session.exportPlate) {
-                    Label("Export", systemImage: "square.and.arrow.up")
+                    Label(session.exporting ? "Saving…" : "Export", systemImage: "square.and.arrow.up")
                 }
                 .help("Export a PNG plate (⌘E)")
-                .disabled(!session.canInspect)
+                .disabled(!session.canExport)
             }
             .buttonStyle(QuietButton(ink: ink))
             .padding(.leading, 90)

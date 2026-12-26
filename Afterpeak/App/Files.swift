@@ -49,7 +49,7 @@ extension Session {
     }
 
     func exportPlate() {
-        guard let window, let scene, canInspect, window.attachedSheet == nil else { return }
+        guard let window, let scene, canExport, window.attachedSheet == nil else { return }
         suspendPlayback()
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -61,27 +61,26 @@ extension Session {
         panel.prompt = "Export"
         present(panel, on: window) { session, directory in
             guard session.scene === scene else { return }
-            let scope = directory.startAccessingSecurityScopedResource()
-            defer { if scope { directory.stopAccessingSecurityScopedResource() } }
-            session.printPlate(to: directory)
+            session.printPlate(to: directory, chosen: true)
         }
     }
 
     func saveBesideMovie() {
-        guard let sourceDirectory, canInspect, window?.attachedSheet == nil else { return }
+        guard let sourceDirectory, canExport, window?.attachedSheet == nil else { return }
         suspendPlayback()
         printPlate(to: sourceDirectory)
     }
 
-    private func printPlate(to folder: URL) {
-        guard let window, let scene else { return }
-        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        do {
-            let image = try PrintPlate.png(scene: scene, camera: camera, pin: pin, frame: frame, level: level, dark: dark)
-            let url = try PlateFile.create(image, beside: folder, title: scene.survey.movie.name)
-            saved(url.lastPathComponent)
-        } catch {
-            reportExportFailure()
+    func printPlate(to folder: URL, chosen: Bool = false) {
+        guard canExport, let scene else { return }
+        let dark = window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let printScene = Relief(exporting: scene, frame: frame)
+        writePlate { [camera, pin, frame, level] in
+            let scope = chosen && folder.startAccessingSecurityScopedResource()
+            defer { if scope { folder.stopAccessingSecurityScopedResource() } }
+            let image = try PrintPlate.png(scene: printScene, camera: camera, pin: pin, frame: frame,
+                                           level: level, dark: dark)
+            return try PlateFile.create(image, beside: folder, title: printScene.survey.movie.name)
         }
     }
 }

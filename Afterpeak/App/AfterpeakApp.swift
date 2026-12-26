@@ -78,6 +78,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard session.exporting else { return .terminateNow }
+        session.onExportFinished = { [weak self] saved in
+            sender.reply(toApplicationShouldTerminate: saved)
+            if !saved {
+                // A close of the only window can also request termination.
+                self?.primaryWindow?.makeKeyAndOrderFront(nil)
+                sender.activate()
+            }
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) { session.cancel() }
     func applicationDidHide(_ notification: Notification) { session.suspendPlayback() }
 }

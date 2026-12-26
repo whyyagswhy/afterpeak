@@ -385,6 +385,107 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(session.playing)
     }
 
+    @MainActor
+    private func waitForPrint(_ session: Session) async throws {
+        let limit = Date().addingTimeInterval(8)
+        while session.exporting && Date() < limit {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertFalse(session.exporting)
+    }
+
+    @MainActor
+    func testPrintOwnsItsSelectedFrameAndAcceptsOneSaveAtATime() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        let scene = try await waitForMovie(session)
+        session.setMode(.movie)
+        session.seek(14)
+        await session.sharpen(session.stillKey)
+        XCTAssertEqual(scene.detail?.index, 14)
+        let original = try PrintPlate.png(scene: scene, camera: session.camera, pin: session.pin,
+                                         frame: session.frame, level: session.level, dark: false)
+        session.printPlate(to: folder, chosen: true)
+        XCTAssertFalse(session.canExport)
+        XCTAssertTrue(session.canInspect)
+        session.printPlate(to: folder)
+        session.seek(0)
+        session.setMode(.flat)
+        scene.detail = nil
+        _ = try scene.colors(at: 0, device: scene.engine.device)
+        try await waitForPrint(session)
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        XCTAssertEqual(files.count, 1)
+        let file = try XCTUnwrap(files.first)
+        XCTAssertEqual(session.receipt, file.lastPathComponent)
+        XCTAssertEqual(try Data(contentsOf: file), original)
+        XCTAssertTrue(session.canExport)
+        XCTAssertEqual(session.frame, 0)
+    }
+
+    @MainActor
+    func testAcceptedPrintSurvivesClearWithoutStaleFeedbackAndReleasesQuit() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let session = Session()
+        defer { session.clear() }
+        session.sample()
+        _ = try await waitForMovie(session)
+        session.printPlate(to: folder)
+        try await waitForPrint(session)
+        XCTAssertEqual(session.error, .export)
+        session.cancel()
+        XCTAssertTrue(session.canExport)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        session.printPlate(to: folder)
+        var replies = [Bool]()
+        session.onExportFinished = { replies.append($0) }
+        session.clear()
+        XCTAssertTrue(session.exporting)
+        try await waitForPrint(session)
+        XCTAssertEqual(replies, [true])
+        XCTAssertNil(session.onExportFinished)
+        XCTAssertNil(session.receipt)
+        XCTAssertNil(session.error)
+        XCTAssertNil(session.scene)
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        XCTAssertEqual(files.count, 1)
+        let file = try XCTUnwrap(files.first)
+        XCTAssertNotNil(NSBitmapImageRep(data: try Data(contentsOf: file)))
+    }
+
+    @MainActor
+    func testFailedPrintVetoesQuitAndRespectsNewerImportsAndErrors() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.sample()
+        let source = try await waitForMovie(session)
+        let name = source.survey.movie.name
+        var answers = [Bool]()
+        session.writePlate { throw RenderIssue.render }
+        session.onExportFinished = { answers.append($0) }
+        session.sample()
+        try await waitForPrint(session)
+        let replacement = try await waitForMovie(session)
+        XCTAssertTrue(replacement !== source)
+        XCTAssertEqual(answers, [false])
+        XCTAssertEqual(session.unsavedSource, name)
+        XCTAssertNil(session.receipt)
+        XCTAssertTrue(session.canInspect)
+
+        session.unsavedSource = nil
+        session.writePlate { throw CocoaError(.fileWriteNoPermission) }
+        session.fail("Newer failure")
+        try await waitForPrint(session)
+        XCTAssertEqual(session.error, .movie("Newer failure"))
+        XCTAssertEqual(session.unsavedSource, name)
+    }
+
     func testRejectRemoteFileHostBeforeDecode() async throws {
         let url = try XCTUnwrap(URL(string: "file://example.invalid/fake.mp4"))
         do {

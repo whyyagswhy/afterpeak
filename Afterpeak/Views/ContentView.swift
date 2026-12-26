@@ -25,6 +25,10 @@ struct ContentView: View {
                 } else {
                     Notice(session: session, ink: ink, error: nil)
                 }
+                if session.scene == nil || session.loading != nil || session.error != nil,
+                   let source = session.unsavedSource {
+                    exportWarning(source).padding(.horizontal, 30).padding(.bottom, 12)
+                }
             }
             if dropping {
                 RoundedRectangle(cornerRadius: 14).fill(ink.stock.opacity(0.92)).padding(10)
@@ -101,6 +105,20 @@ struct ContentView: View {
         }
     }
 
+    private func exportWarning(_ source: String) -> some View {
+        HStack(spacing: 4) {
+            Label("Couldn’t export “" + source + "”", systemImage: "exclamationmark.triangle")
+                .lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(ink.accent)
+                .help("Couldn’t export “" + source + "”. Try again in a writable folder.")
+            Button { session.unsavedSource = nil } label: { Image(systemName: "xmark") }
+                .buttonStyle(QuietButton(ink: ink))
+                .accessibilityLabel("Dismiss export warning")
+                .help("Dismiss export warning")
+        }
+        .font(.system(size: 13))
+    }
+
     private func stageFoot(_ survey: Survey, narrow: Bool) -> some View {
         HStack(spacing: 10) {
             Button {
@@ -110,7 +128,9 @@ struct ContentView: View {
             .help("How to read a relief (⌘/)")
             .accessibilityLabel("How to read a relief")
             Spacer(minLength: 0)
-            if let name = session.receipt {
+            if let source = session.unsavedSource {
+                exportWarning(source)
+            } else if let name = session.receipt {
                 Label("Saved " + name, systemImage: "checkmark.circle.fill").foregroundStyle(ink.accent)
                     .lineLimit(1).truncationMode(.middle)
             } else if survey.changed == 0 {

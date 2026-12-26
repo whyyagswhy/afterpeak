@@ -68,6 +68,43 @@ final class Session: ObservableObject {
     private var playStart = 0.0
     private var operation: Task<Void, Never>?
     private var providerRequest: Progress?
+    @Published private(set) var exporting = false
+    var canExport: Bool { canInspect && !exporting }
+    @Published var unsavedSource: String?
+    var onExportFinished: ((Bool) -> Void)?
+
+    /// A new study suppresses stale receipts. Surface an unsuccessful write
+    /// separately so it cannot interrupt a newer import or replace its error.
+    func writePlate(_ write: @escaping @Sendable () throws -> URL) {
+        guard canExport, let source = movie?.name else { return }
+        let id = generation
+        unsavedSource = nil
+        receiptTask?.cancel()
+        receipt = nil
+        exporting = true
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let url = try? autoreleasepool(invoking: write)
+            // AppKit can enter a modal run loop while waiting for the
+            // termination reply, including after the last window closes.
+            RunLoop.main.perform(inModes: [.common, .modalPanel]) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.exporting = false
+                    if let url {
+                        if id == self.generation { self.saved(url.lastPathComponent) }
+                    } else if id == self.generation {
+                        self.reportExportFailure()
+                    } else {
+                        self.unsavedSource = source.components(separatedBy: .newlines).joined(separator: " ")
+                    }
+                    let reply = self.onExportFinished
+                    self.onExportFinished = nil
+                    reply?(url != nil)
+                }
+            }
+        }
+    }
+
     @Published private(set) var receipt: String?
     private var receiptTask: Task<Void, Never>?
     func saved(_ name: String) {
