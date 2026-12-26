@@ -61,6 +61,8 @@ final class Session: ObservableObject {
     var pendingChooser: NSOpenPanel?
 
     private var engine: SurfaceEngine?
+    static let areaBufferBudget = 13 * 512 * 1024 // 6.5 MiB across inactive areas
+    private var previousAreas: [Relief.AreaSnapshot] = []
     private var flight: Flight?
     private var clock: MotionClock?
     private var momentum = 0.0
@@ -161,6 +163,19 @@ final class Session: ObservableObject {
         } else {
             loadingName = reuse?.movie.name
             reframing = true
+            if let reframe, let engine,
+               let previousArea = previousAreas.first(where: {
+                   $0.survey.movie.id == reuse?.movie.id && $0.survey.sensitivity == value &&
+                   $0.survey.area == reframe.area
+               }) {
+                // Preserve the normal cancellation point and publication order.
+                operation = Task { [weak self] in
+                    guard !Task.isCancelled else { return }
+                    let restored = Relief(restoring: previousArea, engine: engine)
+                    self?.install(restored, id: id, source: nil, reframe: reframe)
+                }
+                return
+            }
             // Cached sensitivity and area changes usually need only a few
             // milliseconds. Keep the last study visible unless the work is slow.
             Task { [weak self] in
@@ -218,6 +233,18 @@ final class Session: ObservableObject {
         timeout?.cancel()
         operation = nil
         engine = incoming.engine
+        // Two recent areas cover a nested focus and its parent. Keep the
+        // active area outside the budget and evict the oldest entry first.
+        if reframe != nil, let scene {
+            previousAreas.removeAll { $0.survey.area == incoming.survey.area }
+            previousAreas.append(scene.areaSnapshot)
+            while previousAreas.count > 2 ||
+                  previousAreas.reduce(0, { $0 + $1.bufferBytes }) > Self.areaBufferBudget {
+                previousAreas.removeFirst()
+            }
+        } else {
+            previousAreas.removeAll()
+        }
         history = reframe?.history ?? History<Inspection>()
         reframing = false
         scene = incoming
@@ -281,6 +308,7 @@ final class Session: ObservableObject {
         cancel()
         history = History<Inspection>()
         sourceDirectory = nil
+        previousAreas.removeAll()
         scene = nil
         frame = 0
         pin = 0
