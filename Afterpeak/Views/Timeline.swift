@@ -4,7 +4,7 @@ struct Timeline: View {
     @ObservedObject var session: Session
     let survey: Survey
     let ink: Ink
-    @State private var hover: CGPoint?
+    @ViewState private var hover: CGPoint?
     private var movie: Movie { survey.movie }
     private var reading: TimeReading {
         TimeReading(time: session.currentTime, frame: session.frame, ink: ink)

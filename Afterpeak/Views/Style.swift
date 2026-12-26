@@ -1,5 +1,9 @@
 import SwiftUI
 
+// Use the property wrapper on both toolchains. Standalone Command Line
+// Tools can ship the SwiftUI SDK without Xcode's State macro plugin.
+typealias ViewState<Value> = SwiftUI.State<Value>
+
 extension Color {
     init(rgb value: Int) {
         self.init(.sRGB, red: Double(value >> 16) / 255,
@@ -58,7 +62,7 @@ struct QuietButton: ButtonStyle {
         let configuration: ButtonStyleConfiguration
         let ink: Ink
         let inset: CGFloat
-        @State private var hover = false
+        @ViewState private var hover = false
         @Environment(\.isEnabled) private var enabled
 
         var body: some View {

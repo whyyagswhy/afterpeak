@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @ObservedObject var session: Session
     @Environment(\.colorScheme) var scheme
-    @State private var dropping = false
-    @State private var marquee: CGRect?
+    @ViewState private var dropping = false
+    @ViewState private var marquee: CGRect?
 
     private var ink: Ink { Ink(dark: scheme == .dark) }
     var body: some View {
