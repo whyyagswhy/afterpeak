@@ -1,8 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// Only the exact still being examined needs to be sharp. Keep measured
-/// samples available as a fallback if the file moves or no longer matches.
+/// Read a sharp copy only for the paused frame. Fall back to the sampled image
+/// if someone moves or replaces the file.
 struct FrameSource: Sendable {
     private struct Identity: Equatable, Sendable {
         let size: Int

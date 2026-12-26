@@ -33,8 +33,8 @@ final class Session: ObservableObject {
 
     func sharpen(_ key: StillKey?) async {
         guard let key, let scene, key == stillKey, scene.detail?.index != key.frame else { return }
-        // Coalesce key repetition and scrubbing. Playback already has a fast,
-        // complete set of samples and never seeks into the source file.
+        // Wait for repeated keystrokes or scrubbing to stop before reading a sharp still.
+        // Playback uses frames already in memory.
         try? await Task.sleep(for: .milliseconds(90))
         guard !Task.isCancelled, key == stillKey else { return }
         let detail = await FrameTexture.make(key.frame, movie: scene.survey.movie, device: scene.engine.device)
@@ -75,8 +75,8 @@ final class Session: ObservableObject {
     @Published var unsavedSource: String?
     var onExportFinished: ((Bool) -> Void)?
 
-    /// A new study suppresses stale receipts. Surface an unsuccessful write
-    /// separately so it cannot interrupt a newer import or replace its error.
+    /// Don't show a save confirmation over a different movie. Report a late failure
+    /// separately so the user can still see any error from the current import.
     func writePlate(_ write: @escaping @Sendable () throws -> URL) {
         guard canExport, let source = movie?.name else { return }
         let id = generation
@@ -86,8 +86,8 @@ final class Session: ObservableObject {
         exporting = true
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let url = try? autoreleasepool(invoking: write)
-            // AppKit can enter a modal run loop while waiting for the
-            // termination reply, including after the last window closes.
+            // AppKit may run a modal loop while it waits for our reply to Quit,
+            // even after the last window closes.
             RunLoop.main.perform(inModes: [.common, .modalPanel]) { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self else { return }
@@ -205,7 +205,7 @@ final class Session: ObservableObject {
                    $0.survey.movie.id == reuse?.movie.id && $0.survey.sensitivity == value &&
                    $0.survey.area == reframe.area
                }) {
-                // Preserve the normal cancellation point and publication order.
+                // Give a cached result the same chance to be cancelled as a fresh read.
                 operation = Task { [weak self] in
                     guard !Task.isCancelled else { return }
                     let restored = Relief(restoring: previousArea, engine: engine)
@@ -213,8 +213,7 @@ final class Session: ObservableObject {
                 }
                 return
             }
-            // Cached sensitivity and area changes usually need only a few
-            // milliseconds. Keep the last study visible unless the work is slow.
+            // Wait 220 ms before showing progress so a quick change doesn't flash a loading screen.
             Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(220))
                 guard let self, self.generation == id, self.reframing else { return }
@@ -270,8 +269,8 @@ final class Session: ObservableObject {
         timeout?.cancel()
         operation = nil
         engine = incoming.engine
-        // Two recent areas cover a nested focus and its parent. Keep the
-        // active area outside the budget and evict the oldest entry first.
+        // Keep up to two previous areas so Undo can revisit a crop and its parent.
+        // Evict the oldest first. The active area has its own buffers.
         if reframe != nil, let scene {
             previousAreas.removeAll { $0.survey.area == incoming.survey.area }
             previousAreas.append(scene.areaSnapshot)
@@ -445,7 +444,7 @@ final class Session: ObservableObject {
         momentum = 0
         guard x != 0 || y != 0 else { return }
         camera.turn(horizontal: x, vertical: y)
-        // Take control of the pose without skipping the rest of the lift.
+        // Let the drag steer the relief while it finishes rising.
         flight?.takeOrientation(camera)
     }
 

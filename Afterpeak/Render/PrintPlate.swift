@@ -47,8 +47,8 @@ extension SurfaceEngine {
 }
 
 enum PrintPlate {
-    /// Keep the printed comparison within the selected sample rectangle.
-    /// A recording may have unrelated material outside it.
+    /// Crop the preview too. It could otherwise reveal part of the recording
+    /// that the user left out of the selection.
     static func reference(_ survey: Survey, frame: Int) -> CGImage? {
         guard let source = survey.movie.image(at: frame) else { return nil }
         return survey.imageInArea(source)

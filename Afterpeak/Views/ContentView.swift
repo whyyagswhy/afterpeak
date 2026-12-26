@@ -46,9 +46,8 @@ struct ContentView: View {
     }
 
     private func workspace(_ scene: Relief) -> some View {
-        // A level source and its locator share a single image during playback.
-        // Keep the same layer when playback stops. Its contents can sharpen
-        // without exposing a stale drawable from before the movie started.
+        // Movie and its preview share the playback image. Keep that layer in place
+        // while the sharper still loads or a stale Metal frame can flash on pause.
         let preview = session.camera == .movie ? scene.survey.movie.image(at: session.frame) : nil
         return GeometryReader { proxy in
             let small = proxy.size.height < 515

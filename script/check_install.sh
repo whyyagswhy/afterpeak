@@ -1,5 +1,5 @@
 #!/bin/bash
-# Test the public installer, including spaces, refusal to overwrite and cleanup.
+# Install twice in a path with spaces. Check the original app and any leftover files.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
@@ -19,10 +19,10 @@ for resource in Afterpeak.icns Bloom.mp4 Surface.txt; do
 done
 before=$(shasum -a 256 "$app/Contents/MacOS/Afterpeak")
 if ./script/install.sh "$dest" >"$root/retry.log" 2>&1; then
-    echo "A second install should have stopped." >&2
+    echo "The installer accepted a folder that already contained Afterpeak." >&2
     exit 1
 fi
-grep -q 'Already exists' "$root/retry.log"
+grep -Fq "Afterpeak already exists at $app" "$root/retry.log"
 test "$before" = "$(shasum -a 256 "$app/Contents/MacOS/Afterpeak")"
 test -z "$(find "$dest" -name '.afterpeak.*' -print -quit)"
-echo "Install, bundle contents and collision handling passed."
+echo "The app has all its files. A second install left the original copy alone."

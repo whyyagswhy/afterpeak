@@ -1,8 +1,8 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// A true height field. One vertex per measured sample, with an outer skirt.
-// Each change time is stored in the immutable first column of the sample buffer.
+// Each sample supplies a vertex. The extra border forms the sides of the mesh.
+// The x component holds the sample's settling time relative to the last change.
 struct Plate {
     float4 extent;    // cells x, cells y, world width, world height
     float4 rotation;  // cos yaw, sin yaw, cos pitch, sin pitch
@@ -50,7 +50,7 @@ vertex Varying lift(uint index [[vertex_id]], constant Plate& a [[buffer(0)]],
     float2 coords = (uv-0.5)*a.extent.zw;
     float4 data = samples[i];
     float t = data.x;
-    // The silhouette stays measurable while a section travels through it.
+    // Moving the playhead changes the shading while the heights stay fixed.
     float shown = t;
     float z = edge ? -0.013*a.surface.y : a.surface.x*shown;
     float u = dot(coords,a.rotation.xy);
@@ -63,8 +63,8 @@ vertex Varying lift(uint index [[vertex_id]], constant Plate& a [[buffer(0)]],
     o.world = float3(coords,z);
     o.photo = float3(movie[i].zyx)/255.0;
     o.height = edge ? 0 : shown;
-    // A real early change must remain colored even if a much later
-    // event would compress its normalized height almost to zero.
+    // Even a change in the first frame after playback starts needs a color.
+    // Its height can be close to zero in a long recording.
     o.changed = float(t > 0.0);
     o.shade = data.y;
     o.gradient = data.zw;
@@ -78,7 +78,7 @@ float grain(float2 coord) {
 }
 fragment float4 printPlate(Varying v [[stage_in]], constant Plate& a [[buffer(0)]],
                            texture2d<float> still [[texture(0)]]) {
-    // The flat source needs no contour, lighting, paper or grain.
+    // Draw the original frame without lighting, contours or grain.
     float3 photo = v.photo;
     if (a.surface.z < 1.0 && still.get_width() > 1) {
         constexpr sampler sampleStill(coord::normalized, address::clamp_to_edge, filter::linear);
@@ -108,15 +108,15 @@ fragment float4 printPlate(Varying v [[stage_in]], constant Plate& a [[buffer(0)
     color *= 0.986 + 0.038*fract(contour);
     color *= 1.0-0.37*line;
     float now = a.surface.w;
-    // Above the playhead the paper keeps a hint of its final color. The
-    // narrow highlight follows the actual isochrone in screen-space pixels.
+    // Fade points that settle later. The highlight below follows the playhead's
+    // contour and keeps its width in screen pixels.
     float future = smoothstep(0.0,clamp(fwidth(z),0.00001,0.006),z-now);
     float3 chalk = dark ? float3(0.59,0.66,0.66) : float3(0.87,0.84,0.75);
     color = mix(color, chalk, 0.72*future);
     float3 mapped = mix(base,color,slab);
     float ao = 1.0 - v.shade*0.32*a.surface.y;
     float flank = smoothstep(0.001,0.06,v.skirt);
-    // The cut face exposes the same strata as the hills above it.
+    // Darken the sides but keep the contour colors.
     lit = mix(lit,0.71 + 0.08*z,flank);
     mapped *= mix(1.0,lit,a.surface.y) * ao;
     float slope = fwidth(z);
@@ -127,7 +127,7 @@ fragment float4 printPlate(Varying v [[stage_in]], constant Plate& a [[buffer(0)
         mapped *= 1.0 - (1-smoothstep(0.,1.25,offset))*0.43*slab;
         mapped = mix(mapped,float3(1.0,0.996,0.93),cut*slab);
     }
-    // Only the stock below the zero line gets a neutral edge.
+    // Use a neutral edge only below the base of the relief.
     float board = 1.0 - smoothstep(-0.002,0.0,v.world.z);
     mapped = mix(mapped,stock * (dark ? 0.73 : 0.77),board*flank);
     float3 output = mix(photo,mapped,a.surface.z);

@@ -200,8 +200,7 @@ struct Details: View {
     }
 }
 
-// Present these pictures with the same drawing cadence as the timeline.
-// Both the inset and Movie use the same CGImage during playback.
+// Movie and its preview share a CGImage so both keep up with the timeline.
 struct SourcePicture: View {
     let image: CGImage
 
@@ -212,8 +211,8 @@ struct SourcePicture: View {
     }
 }
 
-// Orbiting a still changes only the surface. Avoid copying an identical
-// preview image into Core Graphics on every display refresh.
+// Rotating a paused movie leaves the preview unchanged. Avoid copying
+// the same image into Core Graphics on each refresh.
 struct FrameInset: View, Equatable {
     static func == (lhs: FrameInset, rhs: FrameInset) -> Bool {
         lhs.movie.id == rhs.movie.id && lhs.frame == rhs.frame && lhs.pin == rhs.pin &&
@@ -255,8 +254,7 @@ struct FrameInset: View, Equatable {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(ink.rule, lineWidth: 0.7))
             .overlay {
-                // The measured point can sit on the border. Draw the pin over
-                // the frame so that the complete ring stays visible.
+                // The pin may land on the border. Draw it last so the whole ring shows.
                 Circle().strokeBorder(.black.opacity(0.7), lineWidth: 3)
                     .overlay(Circle().strokeBorder(.white, lineWidth: 1.6))
                     .frame(width: 11, height: 11)

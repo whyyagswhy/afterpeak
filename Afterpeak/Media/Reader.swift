@@ -35,8 +35,8 @@ struct Orientation {
 }
 
 enum Reader {
-    // Limits apply before allocation, and again to actual samples for VFR or
-    // inaccurate metadata. No file cache, network loader or full-size frame history.
+    // Check the metadata before allocating memory, then count the frames as we read.
+    // A variable frame rate or a bad estimate can put us over budget.
     static let byteBudget = 160 * 1024 * 1024
     static let maxFrames = 1_801
 
@@ -46,9 +46,8 @@ enum Reader {
         return Grid(width: width, height: height)
     }
 
-    /// Many screen captures hold the same image for seconds. Swift arrays
-    /// share storage on copy so a repeated grid needs only another timestamp.
-    /// Equality here is exact. A near match still represents a distinct grid.
+    /// A screen recording can hold one image for seconds. Reuse the previous array's
+    /// storage only for an exact match. Each frame keeps its own timestamp.
     static func append(_ grid: [UInt32], to frames: inout [[UInt32]]) {
         if let last = frames.last, grid == last {
             frames.append(last)
@@ -70,7 +69,7 @@ enum Reader {
         if values.isUbiquitousItem == true, values.ubiquitousItemDownloadingStatus == .notDownloaded {
             throw FilmError.notLocal
         }
-        // Disallow external movie reference tracks, even inside a local container.
+        // A local movie can reference an external track. Block those references too.
         let asset = AVURLAsset(url: url, options: [
             AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue
         ])
@@ -138,8 +137,8 @@ enum Reader {
                      reference: FrameSource(url: asset.url, points: presentations))
     }
 
-    /// Reduce each buffer before asking the decoder for the next one. A
-    /// borrowed buffer must stay inside the synchronous consume closure.
+    /// Scale each frame before asking for the next one. The decoder lends us its
+    /// buffer only for the duration of the synchronous callback.
     private static func readSamples(_ reader: AVAssetReader, output: AVAssetReaderTrackOutput,
                                     consume: (CMSampleBuffer) throws -> Void) async throws {
         guard reader.canAdd(output) else { throw FilmError.unsupported }

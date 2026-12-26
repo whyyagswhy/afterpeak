@@ -36,7 +36,7 @@ struct Movie: Sendable {
     var end: Int { frames.count - 1 }
 
     func frame(at seconds: Double) -> Int {
-        // Last presentation at or before the playhead, including variable-rate movies.
+        // Use the last frame at or before the playhead, even if the frame rate varies.
         var lo = 0, hi = times.count
         while lo < hi {
             let mid = (lo + hi) / 2
@@ -45,9 +45,8 @@ struct Movie: Sendable {
         return max(0, lo - 1)
     }
 
-    /// A changing refresh interval can put the predicted time just over two
-    /// source frames ahead. Give the intervening frame one tick when the
-    /// discrepancy is small. Longer gaps catch up directly to presentation time.
+    /// A small change in the display interval can put the next tick just past two frames.
+    /// Show the frame in between for one tick. For longer gaps, catch up immediately.
     func playbackFrame(at seconds: Double, after old: Int) -> Int {
         let due = max(old, frame(at: seconds))
         if due == old + 2, seconds < duration,

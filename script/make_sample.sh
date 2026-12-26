@@ -1,5 +1,5 @@
 #!/bin/bash
-# Optional asset regeneration. Normal builds use the checked-in movie.
+# This script replaces Bloom.mp4. A normal build uses the file already in the repo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build

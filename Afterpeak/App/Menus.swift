@@ -21,8 +21,8 @@ final class Menus: NSObject, NSMenuItemValidation {
         let undoLabel, redoLabel, areaLabel: String
     }
 
-    // AX clients can invoke an item directly, without opening its parent menu.
-    // Keep enablement synchronized at transport boundaries, not every animation tick.
+    // An accessibility client can press a menu item without opening the menu.
+    // Refresh item states when playback crosses a boundary to avoid work on every frame.
     private func refresh() {
         let m = session
         let state = Validation(

@@ -1,4 +1,4 @@
-// Original vector artwork. Render oversize, then downsample each ICNS representation.
+// Draw the icon at 2048 pixels so each Dock size starts with a sharp image.
 import AppKit
 
 let side = 2048

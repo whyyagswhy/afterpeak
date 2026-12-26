@@ -1,4 +1,4 @@
-// The included film is authored here. No captured or third-party footage.
+// Draw each frame of Bloom from scratch.
 import Foundation
 
 let width = 960

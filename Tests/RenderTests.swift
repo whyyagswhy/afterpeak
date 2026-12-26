@@ -43,7 +43,7 @@ final class RenderTests: XCTestCase {
         XCTAssertFalse(stage(2, camera: .movie, playing: true).needsFrame(after: playing))
         XCTAssertTrue(stage(4, camera: .movie).needsFrame(after: playing))
 
-        // The detail is only used for its own index, even on an identical grid.
+        // A sharp still belongs to one frame even if two sampled grids match.
         let spec = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm,
                                                              width: 8, height: 8, mipmapped: false)
         scene.detail = FrameTexture(index: 4, image: try XCTUnwrap(movie.image(at: 4)),
@@ -53,8 +53,8 @@ final class RenderTests: XCTestCase {
         XCTAssertFalse(stage(5).needsFrame(after: previous))
     }
 
-    /// First change after 1/60s, last after 29s. A blanket percentage
-    /// cutoff on height would incorrectly turn the first third into paper.
+    /// The first third changes at 1/60 s. The last change comes at 29 s.
+    /// A percentage cutoff would make that first third look still.
     private func split() throws -> Survey {
         let grid = Grid(width: 36, height: 18)
         let white = [UInt32](repeating: 0xff_ffffff, count: grid.count)
@@ -132,8 +132,8 @@ final class RenderTests: XCTestCase {
         let cut = try XCTUnwrap(scope.imageInArea(image))
         XCTAssertEqual(cut.width, area.grid.width * 3)
         XCTAssertEqual(cut.height, area.grid.height * 3)
-        // Compare against the same NSBitmapImageRep conversion on the
-        // source. Working-color conversion can move a pure channel slightly.
+        // Use the same NSBitmapImageRep conversion on both images. Color
+        // conversion can shift a channel slightly even in the original.
         let bitmap = NSBitmapImageRep(cgImage: cut)
         let reference = NSBitmapImageRep(cgImage: image)
         let inside = try XCTUnwrap(reference.colorAt(x: 107, y: 53)?.usingColorSpace(.sRGB))

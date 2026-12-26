@@ -2,8 +2,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension Session {
-    // File delivery can arrive while an existing window is minimized or
-    // a previous chooser is still open. Retire its completion first.
+    // Finder can open a movie while a sheet is up or the window is minimized.
+    // Clear the old panel first so its callback can't replace the new movie.
     func openMovies(_ urls: [URL]) {
         if guide { guide = false }
         if let panel = pendingChooser {

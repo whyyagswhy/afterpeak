@@ -17,8 +17,8 @@ struct AfterpeakApp {
 private final class StudioWindow: NSWindow {
     static let minimum = NSSize(width: 748, height: 550)
 
-    // Some assistive and scripted frame setters bypass contentMinSize.
-    // Retain the top left corner when an external resize is too small.
+    // Accessibility tools and scripts can resize the window below contentMinSize.
+    // Keep its top left corner fixed when we bring it back to the minimum size.
     override func setFrame(_ frame: NSRect, display flag: Bool) {
         var safe = frame
         if !styleMask.contains(.fullScreen), delegate is AppDelegate {
@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         session.onExportFinished = { [weak self] saved in
             sender.reply(toApplicationShouldTerminate: saved)
             if !saved {
-                // A close of the only window can also request termination.
+                // Closing the last window can also trigger Quit.
                 self?.primaryWindow?.makeKeyAndOrderFront(nil)
                 sender.activate()
             }
@@ -101,8 +101,8 @@ extension AppDelegate {
         else { session.openMovies(urls) }
     }
 
-    // Our content owns the header. AppKit reserves a separate, floating
-    // toolbar window in a full-screen Space, so retire the sizing toolbar there.
+    // The header lives in the content view. Remove the sizing toolbar in full screen
+    // or AppKit gives it a floating window of its own.
     func windowWillEnterFullScreen(_ notification: Notification) { primaryWindow?.toolbar = nil }
     func windowDidExitFullScreen(_ notification: Notification) { primaryWindow?.toolbar = toolbar }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { window.toolbar = toolbar }

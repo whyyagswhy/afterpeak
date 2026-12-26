@@ -5,8 +5,8 @@ import simd
 struct Survey: Sendable {
     let movie: Movie
     let sensitivity: Sensitivity
-    // One immutable full grid per visited sensitivity, shared across crops.
-    // Keeping these on the value ties their lifetime to this movie alone.
+    // Selections share one full grid per sensitivity. Keep the grids with this
+    // movie so opening another one releases them.
     private let arrivals: [Sensitivity: [UInt16]]
     let area: StudyArea
     let arrival: [UInt16]
@@ -36,9 +36,9 @@ struct Survey: Sendable {
         return try Self.summarize(movie, value, known, area)
     }
 
-    /// A sample settles one presentation after its LAST excursion from the
-    /// final color's tolerance band. A return to the starting color counts.
-    /// Consecutive-frame subtraction would miss slow, sub-threshold fades.
+    /// Work backward to the last frame outside the final color's tolerance.
+    /// The point settles on the following frame. Comparing adjacent frames would
+    /// miss a slow fade. Comparing only the endpoints would miss a flash.
     private static func scan(_ movie: Movie, sensitivity: Sensitivity) throws -> [UInt16] {
         let grid = movie.grid
         let n = grid.count
@@ -57,14 +57,13 @@ struct Survey: Sendable {
                 for k in (0..<movie.end).reversed() {
                     try Task.checkCancellation()
                     let frame = movie.frames[k]
-                    // The later identical presentation already had the last
-                    // chance to be out of tolerance at any of these samples.
+                    // We've already checked the later copy of this frame.
                     if frame == movie.frames[k + 1] { continue }
                     frame.withUnsafeBufferPointer { pixels in
                         let bytes = UnsafeRawBufferPointer(pixels)
-                        // Reject complete groups only when every stamp is already set
-                        // or all channel deltas fit. Alpha can only send a group to
-                        // the RGB test below. A partial group always takes that path.
+                        // Skip a full group if every point has a time or all channels are in range.
+                        // An alpha difference can force the RGB check below, but it can't set a time.
+                        // Always check the last partial group point by point.
                         for start in stride(from: 0, to: n, by: group) {
                             let stop = min(n, start + group)
                             if stop - start == group {
@@ -115,13 +114,13 @@ struct Survey: Sendable {
             changed += 1
             if frame == latest { candidates.append(i) }
         }
-        // Place the default pin inside a plateau rather than at an arbitrary edge.
-        // This chooses a representative cell without filtering away any outliers.
+        // When several points tie for last, put the pin inside the plateau.
+        // Keep even a single late point eligible.
         let center = grid.index(grid.width / 2, grid.height / 2)
         var winner = center
         if !candidates.isEmpty {
-            // A two-pass city-block distance transform maximizes the amount
-            // of peak surrounding the pin. Break ties near the centroid.
+            // Two passes give each candidate its distance from the edge in grid steps.
+            // For ties, prefer the point closest to the centroid.
             let cx = Double(candidates.reduce(0) { $0 + $1 % grid.width }) / Double(candidates.count)
             let cy = Double(candidates.reduce(0) { $0 + $1 / grid.width }) / Double(candidates.count)
             var distance = [Int](repeating: 0, count: n)
@@ -146,8 +145,8 @@ struct Survey: Sendable {
                       peak: winner, peakFrame: latest, wholeFramePeak: Int(all.max() ?? 0), changed: changed)
     }
 
-    /// A paused frame can have a different pixel density from the grid.
-    /// Convert through the area on the full movie, never the zoomed viewport.
+    /// A paused frame may have more pixels than the grid. Scale the selection
+    /// against the full image so the crop stays put when the window changes size.
     func imageInArea(_ image: CGImage) -> CGImage? {
         guard focused else { return image }
         let unit = area.unitRect(in: movie.grid)
@@ -158,7 +157,7 @@ struct Survey: Sendable {
         return image.cropping(to: rect)
     }
 
-    /// Fraction of the points that changed at all, excluding static background.
+    /// Count only points that changed when calculating the percentage that has settled.
     func completion(at frame: Int) -> String {
         guard changed > 0 else { return "Still" }
         if frame >= peakFrame { return "100%" }
@@ -170,8 +169,8 @@ struct Survey: Sendable {
         return String(Int(percent)) + "%"
     }
 
-    /// The sentinel at frame zero denotes a location that was always in
-    /// tolerance. Reading it aloud as a timestamp would imply a real event.
+    /// Zero means the point was still throughout. Reading it as a time would
+    /// announce a change that never happened.
     func spokenReading(at cell: Int) -> String {
         guard changed > 0 else { return "No change at this sensitivity." }
         let last = milliseconds(latest)

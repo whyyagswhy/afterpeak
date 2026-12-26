@@ -198,7 +198,7 @@ final class SessionTests: XCTestCase {
         session.changeSensitivity(.high)
         let repeated = try await waitForMovie(session).survey
         for (original, revisit) in [(medium, whole), (high, repeated)] {
-            // The same immutable full grid must survive crops and changes.
+            // Crops and sensitivity switches should keep the original timing grid.
             original.arrival.withUnsafeBufferPointer { a in
                 revisit.arrival.withUnsafeBufferPointer { b in XCTAssertEqual(a.baseAddress, b.baseAddress) }
             }
@@ -288,7 +288,7 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.frame, 10)
         XCTAssertEqual(next.survey.area, cropped.survey.area)
         session.changeSensitivity(.low)
-        XCTAssertNil(session.loading, "Do not replace the study with a loading flash")
+        XCTAssertNil(session.loading, "A cached selection should return without flashing the loading screen.")
         XCTAssertTrue(session.reframing)
         let changed = try await waitForMovie(session)
         XCTAssertEqual(changed.survey.area, cropped.survey.area)
@@ -338,7 +338,7 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(parent.field === crop.field)
         session.undoInspection()
         let outer = try await waitForMovie(session)
-        XCTAssertTrue(outer.field === whole.field, "Both levels should survive a small nested crop")
+        XCTAssertTrue(outer.field === whole.field, "Undo should reuse the full view after two small nested selections.")
         XCTAssertEqual(outer.survey.arrival, whole.survey.arrival)
         session.redoInspection()
         let again = try await waitForMovie(session)
@@ -513,7 +513,7 @@ final class SessionTests: XCTestCase {
                 }
             }
         }
-        XCTAssertLessThan(Double(sum) / Double(n), 10, "Paused detail should match decoded BGRA orientation")
+        XCTAssertLessThan(Double(sum) / Double(n), 10, "The paused frame and the decoded BGRA image should face the same way.")
         session.togglePlay()
         XCTAssertNil(session.stillKey)
     }
@@ -526,7 +526,7 @@ final class SessionTests: XCTestCase {
         let reference = try XCTUnwrap(result.reference)
         let initial = await reference.still(at:result.end)
         XCTAssertNotNil(initial)
-        // Replace only our own temporary test file.
+        // Only replace the temporary copy created by this test.
         try Data("Changed file".utf8).write(to:temporary,options:.atomic)
         let stale = await reference.still(at:result.end)
         XCTAssertNil(stale)
@@ -665,7 +665,7 @@ final class SessionTests: XCTestCase {
         let url = try XCTUnwrap(URL(string: "file://example.invalid/fake.mp4"))
         do {
             _ = try await Reader.read(url)
-            XCTFail("A nonlocal URL reached the reader")
+            XCTFail("The reader accepted a file URL with a remote host.")
         } catch let error as FilmError { XCTAssertEqual(error,.notLocal) }
     }
 }

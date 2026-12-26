@@ -1,7 +1,7 @@
 import Foundation
 
-/// An integral, half-open rectangle of *samples*, never source pixels.
-/// All areas keep the same coordinates on the original decoded frame.
+/// A half-open rectangle of samples. Every selection uses the full
+/// movie's grid, even inside a previous selection.
 struct StudyArea: Equatable, Sendable {
     let x: Int
     let y: Int
@@ -42,8 +42,8 @@ struct StudyArea: Equatable, Sendable {
         return result
     }
 
-    /// Expand a very narrow drag symmetrically, then shift it inside the frame.
-    /// Tiny high-aspect regions do not make useful projected meshes.
+    /// Widen a thin selection around its center and shift it back inside the frame.
+    /// This keeps the mesh wide enough to see when tilted.
     func enclosing(_ start: CGPoint, _ end: CGPoint) -> StudyArea? {
         guard start.x.isFinite, start.y.isFinite, end.x.isFinite, end.y.isFinite,
               (0...1).contains(start.x), (0...1).contains(start.y) else { return nil }

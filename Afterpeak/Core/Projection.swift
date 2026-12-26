@@ -36,7 +36,7 @@ struct Camera: Equatable, Sendable {
     }
 }
 
-/// All screen coordinates use a top-left origin. Kept in lockstep with Surface.txt.
+/// Keep the top-left origin and projection math in sync with Surface.txt.
 struct Geometry {
     let grid: Grid
     let size: CGSize
@@ -74,8 +74,8 @@ struct Geometry {
         return CGPoint(x: (u*c-v*s) / sx + 0.5, y: (u*s+v*c) / sy + 0.5)
     }
 
-    /// Cast from the high end toward the plate. Sample at sub-cell intervals
-    /// so steep slopes select the visible side instead of an occluded valley.
+    /// Walk the ray down toward the base in steps smaller than a grid cell.
+    /// A larger step could miss a steep ridge and pick a point hidden behind it.
     func pick(_ p: CGPoint, survey: Survey) -> Int? {
         let span = height * sp / cp * Double(max(grid.width, grid.height))
         let steps = max(1, Int(ceil(span * 2.5)))
@@ -105,7 +105,7 @@ struct Flight {
 
     func sample(at now: Double) -> Camera {
         let u = min(1, max(0, (now - start) / duration))
-        // Smooth acceleration and a longer deceleration, zero speed at either end.
+        // Ease in briefly and let the camera take longer to come to rest.
         let t = 1 - (1 - u) * (1 - u) * (1 - u) * (1 + 3 * u)
         return from.interpolated(to: to, progress: t)
     }

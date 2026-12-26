@@ -1,7 +1,7 @@
 import AppKit
 
-/// Use the workspace's power notifications in the app. Tests use an isolated
-/// center so exercising the same callbacks never puts the computer to sleep.
+/// The app listens to the workspace. Tests send the same notifications through
+/// a private center so they can exercise sleep and wake without sleeping the Mac.
 @MainActor
 final class StudioEvents: NSObject {
     private weak var session: Session?

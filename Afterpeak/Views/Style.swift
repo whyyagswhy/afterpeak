@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Use the property wrapper on both toolchains. Standalone Command Line
-// Tools can ship the SwiftUI SDK without Xcode's State macro plugin.
+// Use the property wrapper with both compilers. The standalone Command Line
+// Tools can include SwiftUI without Xcode's State macro plugin.
 typealias ViewState<Value> = SwiftUI.State<Value>
 
 extension Color {

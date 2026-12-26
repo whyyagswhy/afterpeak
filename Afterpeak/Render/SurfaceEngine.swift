@@ -42,8 +42,8 @@ struct MeshData: Sendable {
         vertices.reserveCapacity(grid.count)
         let radii = 1...18
         let aspect = Float(max(grid.width, grid.height))
-        // A small baked occlusion term anchors the ridges and leaves the actual
-        // elevation data untouched. All lighting is independent of playback.
+        // Precompute the shading so playback doesn't change the light on the ridges.
+        // Leave the measured heights alone.
         for y in 0..<grid.height {
             try Task.checkCancellation()
             for x in 0..<grid.width {
@@ -56,7 +56,7 @@ struct MeshData: Sendable {
                     let rise = (max(a, max(b, c)) - t) * Float(grid.width) / Float(stride)
                     shadow += min(1, max(0, rise * 0.14)) / 18
                 }
-                // Smooth illumination over five samples, never the elevation.
+                // Average the light across five samples without smoothing the heights.
                 let dx = (heights[grid.index(x+2, y)] - heights[grid.index(x-2, y)]) * aspect * 0.25
                 let dy = (heights[grid.index(x, y+2)] - heights[grid.index(x, y-2)]) * aspect * 0.25
                 vertices.append(SIMD4(t, shadow, dx, dy))
@@ -154,9 +154,9 @@ struct FrameTexture {
     let texture: MTLTexture
 
     static func make(_ frame: Int, movie: Movie, device: MTLDevice) async -> FrameTexture? {
-        // Reader, SwiftUI's sampled image and the Metal surface interpret
-        // the video RGB bytes as sRGB. A generator can attach a video transfer
-        // profile to the same bytes, changing a still's tone on pause.
+        // The decoder, SwiftUI preview and Metal view all treat these bytes as sRGB.
+        // An extra video color profile from the image generator can shift the colors
+        // when playback pauses.
         guard let source = await movie.reference?.still(at: frame), !Task.isCancelled,
               source.width == movie.original.width, source.height == movie.original.height,
               let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -178,8 +178,8 @@ final class Relief {
     let indexCount: Int
     private var photo: (index: Int, data: MTLBuffer)?
 
-    // Read-only data for one area of the current movie. Leave frame-specific
-    // buffers and high-resolution stills on their original Relief.
+    // Cache only data that every frame in this area can share. The original Relief
+    // keeps the buffers and sharp still for its current frame.
     struct AreaSnapshot {
         let survey: Survey
         let field: MTLBuffer
@@ -203,7 +203,7 @@ final class Relief {
         self.engine = engine
     }
 
-    // Replaced on the main actor between draw calls. One pause, one still.
+    // The main actor replaces the paused frame between draws.
     var detail: FrameTexture?
 
     init(survey: Survey, mesh: MeshData, engine: SurfaceEngine) throws {
@@ -218,8 +218,8 @@ final class Relief {
         self.survey = survey
     }
 
-    /// A print owns its mutable color cache and snapshots the current detail.
-    /// Mesh buffers and loaded textures are read-only after construction.
+    /// Freeze the current detail and give the export its own color cache.
+    /// The mesh and loaded textures are safe to share because neither changes.
     init(exporting scene: Relief, frame: Int) {
         survey = scene.survey
         engine = scene.engine

@@ -1,7 +1,7 @@
 import Foundation
 
 enum PlateFile {
-    /// Keep room for a human-readable suffix even with multi-byte filenames.
+    /// Leave enough bytes for the numbered suffix, even when the name uses multibyte characters.
     static func baseName(_ title: String) -> String {
         var result = ""
         for ch in title where ch != "/" && ch != ":" && !ch.isNewline {
@@ -12,8 +12,8 @@ enum PlateFile {
         return name.isEmpty ? "Afterpeak" : name + " · Afterpeak"
     }
 
-    /// Each creation is exclusive. Choosing a filename never reserves a path
-    /// or authorizes replacing a file that appeared after the dialog opened.
+    /// Create each file exclusively. Another app might have taken the name
+    /// since the user opened the folder picker.
     static func create(_ data: Data, beside folder: URL, title: String) throws -> URL {
         guard folder.isFileURL else { throw FilmError.notLocal }
         let name = baseName(title)

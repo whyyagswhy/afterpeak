@@ -1,10 +1,10 @@
 #!/bin/bash
-# Compile on this Mac with Apple's Command Line Tools or Xcode.
+# Build a local copy with Command Line Tools or Xcode.
 set -euo pipefail
 usage() {
     echo "Usage: ./script/install.sh [directory]"
-    echo "Build Afterpeak.app in the given directory (default ~/Applications)."
-    echo "Existing copies are kept. No administrator access is needed."
+    echo "Build Afterpeak.app in ~/Applications or in the folder you specify."
+    echo "You don't need administrator access. The installer leaves existing copies alone."
 }
 case "${1:-}" in
     -h|--help) usage; exit 0 ;;
@@ -13,22 +13,22 @@ esac
 if (( $# > 1 )) || [[ $# == 1 && -z "$1" ]]; then usage >&2; exit 2; fi
 dest="${1:-$HOME/Applications}"
 if ! /usr/bin/xcode-select -p >/dev/null 2>&1 || ! /usr/bin/xcrun --sdk macosx --find swiftc >/dev/null 2>&1; then
-    echo "Install Apple's Command Line Tools with xcode-select --install, then run this script again." >&2
+    echo "Run xcode-select --install to get Apple's Command Line Tools. Once they finish installing, run this script again." >&2
     exit 1
 fi
 mkdir -p "$dest"
 dest=$(cd "$dest" && pwd -P)
 target="$dest/Afterpeak.app"
 if [[ -e "$target" || -L "$target" ]]; then
-    echo "Already exists: $target" >&2
-    echo "Move the existing copy first or choose a different directory." >&2
+    echo "Afterpeak already exists at $target" >&2
+    echo "Move that copy first, or choose another folder." >&2
     exit 1
 fi
 stage=$(mktemp -d "$dest/.afterpeak.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 cd "$(dirname "$0")/.."
 
-# The checked-in XcodeGen specification also holds the bundle settings.
+# Read the bundle settings from the same file XcodeGen uses.
 setting() {
     awk -v key="$1:" '$1 == key { gsub(/"/, "", $2); print $2; exit }' project.yml
 }
@@ -55,10 +55,10 @@ plutil -lint -s "$plist"
 codesign --force --sign - --options runtime --timestamp=none "$app"
 codesign --verify --strict "$app"
 
-# Reserve the destination exclusively, even if another build just finished.
+# mkdir also protects a copy another installer finished while we were building.
 mkdir "$target"
 if ! mv "$contents" "$target/"; then
     rmdir "$target" 2>/dev/null || true
     exit 1
 fi
-echo "Built $target"
+echo "Installed Afterpeak at $target"

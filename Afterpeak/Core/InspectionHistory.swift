@@ -6,8 +6,8 @@ struct Inspection: Equatable, Sendable {
     let camera: Camera
 }
 
-/// History holds lightweight locations. Session separately bounds the
-/// geometry for recent areas, keeping memory independent of undo depth.
+/// Undo stores positions. Session keeps a separate limit on the geometry it caches,
+/// so a long undo history doesn't keep every mesh alive.
 struct History<Element: Sendable>: Sendable {
     private var earlier = [Element]()
     private var later = [Element]()

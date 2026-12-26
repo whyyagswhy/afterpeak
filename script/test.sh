@@ -18,7 +18,7 @@ xcodebuild -project Afterpeak.xcodeproj -scheme Afterpeak \
 
 bundle="$dir/Build/Products/Debug/AfterpeakTests.xctest"
 if $core; then
-    # The hosted VM can build Metal code but has no guaranteed Metal device.
+    # GitHub runners can build the app even when they have no Metal device.
     selection=AfterpeakTests.AreaTests,AfterpeakTests.InteractionTests,AfterpeakTests.SurveyTests,AfterpeakTests.TimelineTests
     xcrun xctest -XCTest "$selection" "$bundle" 2>&1 | tee "$dir/core.log"
     # Some XCTest versions return success for a misspelled test selector.

@@ -26,8 +26,8 @@ struct Timeline: View {
             GeometryReader { proxy in
                 let width = max(1, proxy.size.width - TrackLayout.gap - TrackLayout.controlWidth)
                 let scale = TimelineScale(width: width, duration: movie.duration, frames: movie.frames.count)
-                // Draw the number and the playhead on one surface. Keep the
-                // scrub target and native step controls separate above it.
+                // Draw the time and playhead together. Keep the scrubber and frame
+                // buttons above the drawing so they still handle input.
                 ZStack {
                     ArrivalTrack(survey: survey, scale: scale, pin: session.pin, ink: ink, reading: reading)
                         .allowsHitTesting(false)
@@ -48,8 +48,8 @@ struct Timeline: View {
             Color.clear
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                    // SwiftUI can stop sending hover events while the mouse
-                    // is down. The playhead owns the reading until the next move.
+                    // SwiftUI can pause hover events during a drag. Hide the old hover
+                    // time until the pointer moves again.
                     if hover != nil { hover = nil }
                     let hit = scale.hitsPin(value.location, pinTime: survey.time(session.pin), height: size.height)
                     if hit { session.jumpToPin() }
@@ -102,8 +102,8 @@ struct Timeline: View {
                 Image(systemName: "backward.end.fill").frame(width: TrackLayout.symbolWidth)
             }
             .disabled(session.frame == 0).help("Previous frame (←)").accessibilityLabel("Previous frame")
-            // The canvas draws the visible numbers at this location.
-            // Preserve their place in the reading order between the buttons.
+            // The canvas draws the frame numbers. Keep them between the buttons
+            // in the VoiceOver reading order.
             Color.clear
                 .frame(width: TrackLayout.readingWidth, height: 40)
                 .accessibilityRepresentation {

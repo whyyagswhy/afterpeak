@@ -1,8 +1,7 @@
 import Foundation
 
-/// Horizontally align the scrubbing target, the measured times and the drawn
-/// playhead. Sparse recordings leave empty space instead of stretching a
-/// single result across seconds. Dense movies aggregate neighboring events.
+/// Use one scale for the bars, playhead and pointer. Leave gaps between sparse
+/// samples and group nearby events when there isn't room for separate bars.
 struct TimelineScale {
     let duration: Double
     let start: Double
@@ -15,13 +14,13 @@ struct TimelineScale {
         span = max(1, width - 2 * start)
         let capacity = max(1, Int(span / 4.9))
         let minimum = max(1, Int(ceil(span / 11)))
-        // Prefer a whole number of ticks per presentation at constant rate.
+        // For a steady frame rate, fit a whole number of ticks into each frame.
         let n = max(1, frames)
         if n <= capacity {
             intervals = min(capacity, max(1, (minimum + n - 1) / n) * n)
         } else {
-            // Use a whole number of frames per bar when the window narrows.
-            // A regular cadence should not acquire a sawtooth pattern.
+            // Group whole frames in narrow windows. Splitting frames across bars
+            // can make a steady rhythm look uneven.
             let perBar = (n + capacity - 1) / capacity
             intervals = max(1, n / perBar)
         }
@@ -39,8 +38,8 @@ struct TimelineScale {
 
     func hitsPin(_ point: CGPoint, pinTime: Double, height: Double) -> Bool {
         guard pinTime > 0 else { return false }
-        // Cover the visible dot and a small halo, leaving the entire upper
-        // part of the graph available for unsnapped scrubbing.
+        // Give the ring a slightly larger hit target. Above it, the user can
+        // still drag through the same time without snapping to the pin.
         return hypot(point.x - x(for: pinTime), point.y - (height - 4)) <= 8
     }
 

@@ -24,13 +24,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Show toolchain
+      - name: Check the Xcode and Swift versions
         run: |
           xcodebuild -version
           swiftc -version
       - name: Build the app and run core tests
         run: ./script/test.sh --core
-      - name: Verify the Xcode release build
+      - name: Build the release and check its signature
         run: ./script/build_and_run.sh --build-only
-      - name: Install from source in a temporary folder
+      - name: Check that a second install keeps the first copy intact
         run: ./script/check_install.sh

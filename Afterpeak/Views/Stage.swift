@@ -49,10 +49,10 @@ struct Stage: NSViewRepresentable {
         if playingSource { return false }
         if previous.level != level || previous.revision != revision { return true }
         if previous.frame == frame { return false }
-        // A sharp still belongs to just one index, even when the grids match.
+        // Two frames can match on the grid but differ at full resolution.
         if let sharp = scene.detail?.index, sharp == frame || sharp == previous.frame { return true }
-        // Reader shares storage for exact holds. Compare live buffers in place
-        // so a different picture never incurs a full pixel scan on the UI thread.
+        // Reader reuses storage for identical frames. Compare buffer identity here
+        // to avoid scanning pixels on the main thread.
         let frames = scene.survey.movie.frames
         return frames[frame].withUnsafeBufferPointer { current in
             frames[previous.frame].withUnsafeBufferPointer { prior in
@@ -91,16 +91,15 @@ final class SurfaceView: MTKView {
         resetGesture()
     }
 
-    // SwiftUI has already advanced the pin, preview and transport when it
-    // hands us a new Stage. Encode that same frame before it leaves this
-    // update, instead of deferring the picture to a later display pass.
+    // SwiftUI has already moved the pin, preview and playhead. Submit the frame
+    // now so the picture doesn't lag a refresh behind the controls.
     private var dirty = true
     private var displayedSize = CGSize.zero
     private var drawing = false
 
     func requestFrame(changed: Bool = true) {
         if changed { dirty = true }
-        // Retry a missing drawable or a resize even on a held picture.
+        // Even a still frame needs another draw after a resize or a missing drawable.
         drawIfReady()
     }
 
@@ -135,8 +134,8 @@ final class SurfaceView: MTKView {
         do {
             let command = try stage.scene.engine.encode(stage.scene, view: view, dark: stage.dark,
                                                         frame: stage.frame, level: stage.level, descriptor: descriptor)
-            // Present with the surrounding Core Animation transaction.
-            // Wait for scheduling only. The GPU can finish asynchronously.
+            // Keep presentation in this Core Animation transaction. Once Metal
+            // schedules the work, the GPU can finish it on its own.
             command.commit()
             command.waitUntilScheduled()
             drawable.present()
@@ -147,8 +146,8 @@ final class SurfaceView: MTKView {
         }
     }
 
-    // Only take AppKit focus during a direct gesture, so Escape reaches
-    // cancelOperation without adding a duplicate stop to SwiftUI's Tab loop.
+    // Take focus only during a gesture so Escape cancels it without adding
+    // a second stop to SwiftUI's Tab order.
     override var acceptsFirstResponder: Bool { down != nil }
 
     override func mouseDown(with event: NSEvent) {
@@ -172,8 +171,8 @@ final class SurfaceView: MTKView {
         if outsideClick { hasDragged = true }
         guard hasDragged else { return }
         if !canTurn {
-            // Shrinking the rectangle back to a point withdraws the selection.
-            // Retain hasDragged so release cannot accidentally place a pin.
+            // Dragging back to the start cancels the box. Keep hasDragged set so
+            // releasing the mouse doesn't move the pin.
             if outsideClick {
                 updateArea(from: down, to: p)
             } else {

@@ -85,8 +85,8 @@ struct Loading: View {
     }
 }
 
-/// The system progress bar eases toward its value. A fast read can finish
-/// while that bar is still at the start, so draw the measured fraction directly.
+/// The system bar can still be animating its first step when a short movie
+/// finishes loading. Draw the measured fraction directly.
 private struct ReadingProgress: ProgressViewStyle {
     let ink: Ink
 

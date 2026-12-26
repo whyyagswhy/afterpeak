@@ -76,8 +76,8 @@ final class SurveyTests: XCTestCase {
     }
 
     func testPackedSamplesMatchLastExcursionForEveryTailAndChannel() throws {
-        // Odd heights cover every tail length as the width increments.
-        // Vary alpha independently and mix strict boundaries with near misses.
+        // With an odd height, varying the width exercises every possible SIMD tail.
+        // Vary alpha separately and check values on either side of the threshold.
         var seed: UInt32 = 112
         func random() -> UInt32 {
             seed = seed &* 1_664_525 &+ 1_013_904_223
@@ -173,7 +173,7 @@ final class SurveyTests: XCTestCase {
     func testNoNetworkOrMissingURL() async {
         for (url, expected) in [(URL(string: "https://example.invalid/a.mp4")!, FilmError.notLocal),
                                 (URL(fileURLWithPath: "/not-a-real-afterpeak-file.mp4"), FilmError.unreadable)] {
-            do { _ = try await Reader.read(url); XCTFail("Accepted unavailable movie") }
+            do { _ = try await Reader.read(url); XCTFail("The reader opened a movie it couldn't access.") }
             catch { XCTAssertEqual(error as? FilmError, expected) }
         }
     }
@@ -192,7 +192,7 @@ final class SurveyTests: XCTestCase {
         }
         do {
             _ = try await attempt.value
-            XCTFail("The cancelled read returned a movie")
+            XCTFail("The reader returned a movie after cancellation.")
         } catch is CancellationError {
             XCTAssertTrue(attempt.isCancelled)
         }
