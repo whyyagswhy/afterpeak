@@ -208,4 +208,19 @@ final class SurveyTests: XCTestCase {
         XCTAssertEqual(s.time(s.peak), s.latest)
         XCTAssertEqual(m.image(at: m.end)?.width, m.grid.width)
     }
+
+    func testRelayExampleDistinguishesTextFromLateControl() async throws {
+        let example = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("docs/examples/Relay.mov")
+        let movie = try await Reader.read(example)
+        let full = try Survey.measure(movie, sensitivity: .balanced)
+        XCTAssertEqual(movie.frames.count, 60)
+        XCTAssertEqual(full.latest, 1.4, accuracy: 0.0001)
+        let rows = try XCTUnwrap(full.area.enclosing(.init(x: 0.05, y: 0.42),
+                                                    .init(x: 0.95, y: 0.69)))
+        let detail = try full.examining(rows)
+        XCTAssertEqual(detail.latest, 0.7, accuracy: 0.0001)
+        XCTAssertEqual(detail.wholeLatest, full.latest)
+    }
 }
