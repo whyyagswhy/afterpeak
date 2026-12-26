@@ -4,7 +4,9 @@ import CoreGraphics
 struct Survey: Sendable {
     let movie: Movie
     let sensitivity: Sensitivity
-    private let allArrivals: [UInt16]
+    // One immutable full grid per visited sensitivity, shared across crops.
+    // Keeping these on the value ties their lifetime to this movie alone.
+    private let arrivals: [Sensitivity: [UInt16]]
     let area: StudyArea
     let arrival: [UInt16]
     let histogram: [Int]
@@ -20,10 +22,23 @@ struct Survey: Sendable {
     var wholeLatest: Double { movie.times[wholeFramePeak] }
     var latest: Double { movie.times[peakFrame] }
 
+    static func measure(_ movie: Movie, sensitivity: Sensitivity, area: StudyArea? = nil) throws -> Survey {
+        let all = try scan(movie, sensitivity: sensitivity)
+        return try summarize(movie, sensitivity, [sensitivity: all], area ?? StudyArea(full: movie.grid))
+    }
+
+    func changingSensitivity(to value: Sensitivity) throws -> Survey {
+        var known = arrivals
+        if known[value] == nil {
+            known[value] = try Self.scan(movie, sensitivity: value)
+        }
+        return try Self.summarize(movie, value, known, area)
+    }
+
     /// A sample settles one presentation after its LAST excursion from the
     /// final color's tolerance band. A return to the starting color counts.
     /// Consecutive-frame subtraction would miss slow, sub-threshold fades.
-    static func measure(_ movie: Movie, sensitivity: Sensitivity, area: StudyArea? = nil) throws -> Survey {
+    private static func scan(_ movie: Movie, sensitivity: Sensitivity) throws -> [UInt16] {
         let grid = movie.grid
         let n = grid.count
         guard movie.end >= 1 else { throw FilmError.tooShort }
@@ -57,16 +72,16 @@ struct Survey: Sendable {
                 }
             }
         }
-        return try summarize(movie, sensitivity, arrival, area ?? StudyArea(full: grid))
+        return arrival
     }
 
     func examining(_ area: StudyArea) throws -> Survey {
-        try Self.summarize(movie, sensitivity, allArrivals, area)
+        try Self.summarize(movie, sensitivity, arrivals, area)
     }
 
     private static func summarize(_ movie: Movie, _ sensitivity: Sensitivity,
-                                  _ all: [UInt16], _ area: StudyArea) throws -> Survey {
-        guard area.contains(in: movie.grid) else { throw FilmError.unsupported }
+                                  _ arrivals: [Sensitivity: [UInt16]], _ area: StudyArea) throws -> Survey {
+        guard let all = arrivals[sensitivity], area.contains(in: movie.grid) else { throw FilmError.unsupported }
         try Task.checkCancellation()
         let grid = area.grid
         let n = grid.count
@@ -107,7 +122,7 @@ struct Survey: Sendable {
                 if score > best { winner = i; best = score }
             }
         }
-        return Survey(movie: movie, sensitivity: sensitivity, allArrivals: all, area: area,
+        return Survey(movie: movie, sensitivity: sensitivity, arrivals: arrivals, area: area,
                       arrival: arrival, histogram: histogram,
                       peak: winner, peakFrame: latest, wholeFramePeak: Int(all.max() ?? 0), changed: changed)
     }

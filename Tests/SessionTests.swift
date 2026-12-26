@@ -3,6 +3,11 @@ import UniformTypeIdentifiers
 import XCTest
 
 final class SessionTests: XCTestCase {
+    private final class Lifetime {
+        weak var study: Relief?
+        init(_ study: Relief) { self.study = study }
+    }
+
     @MainActor
     private func waitForMovie(_ session: Session) async throws -> Relief {
         let limit = Date().addingTimeInterval(14)
@@ -158,6 +163,77 @@ final class SessionTests: XCTestCase {
     }
 
     @MainActor
+    func testSensitivityReusesFullMeasurementsAcrossAreas() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        let medium = try await waitForMovie(session).survey
+        let first = Lifetime(try XCTUnwrap(session.scene))
+        session.changeSensitivity(.high)
+        let high = try await waitForMovie(session).survey
+        XCTAssertNil(first.study)
+        session.toggleArea()
+        let area = try await waitForMovie(session).survey.area
+        XCTAssertNotEqual(area, medium.area)
+        session.changeSensitivity(.low)
+        _ = try await waitForMovie(session)
+        session.select(0)
+        session.seek(1)
+
+        session.changeSensitivity(.balanced)
+        let focused = try await waitForMovie(session).survey
+        let reference = try Survey.measure(medium.movie, sensitivity: .balanced, area: area)
+        XCTAssertEqual(focused.sensitivity, .balanced)
+        XCTAssertEqual(focused.area, area)
+        XCTAssertEqual(focused.arrival, reference.arrival)
+        XCTAssertEqual(focused.histogram, reference.histogram)
+        XCTAssertEqual(focused.wholeFramePeak, reference.wholeFramePeak)
+        XCTAssertEqual(session.frame, medium.movie.end)
+        XCTAssertEqual(session.pin, reference.peak)
+        XCTAssertFalse(session.history.canUndo)
+
+        session.toggleArea()
+        let whole = try await waitForMovie(session).survey
+        session.changeSensitivity(.high)
+        let repeated = try await waitForMovie(session).survey
+        for (original, revisit) in [(medium, whole), (high, repeated)] {
+            // The same immutable full grid must survive crops and changes.
+            original.arrival.withUnsafeBufferPointer { a in
+                revisit.arrival.withUnsafeBufferPointer { b in XCTAssertEqual(a.baseAddress, b.baseAddress) }
+            }
+        }
+    }
+
+    @MainActor
+    func testCachedSensitivityCannotSurviveReplacementOrClear() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        let first = try await waitForMovie(session).survey
+        session.changeSensitivity(.high)
+        let high = try await waitForMovie(session).survey
+        session.changeSensitivity(.balanced)
+        session.open(try source())
+        let reopened = try await waitForMovie(session).survey
+        XCTAssertNotEqual(first.movie.id, reopened.movie.id)
+        XCTAssertEqual(reopened.sensitivity, .balanced)
+        session.changeSensitivity(.high)
+        let replacement = try await waitForMovie(session).survey
+        XCTAssertEqual(reopened.movie.id, replacement.movie.id)
+        high.arrival.withUnsafeBufferPointer { a in
+            replacement.arrival.withUnsafeBufferPointer { b in XCTAssertNotEqual(a.baseAddress, b.baseAddress) }
+        }
+        session.changeSensitivity(.balanced)
+        session.clear()
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertNil(session.scene)
+        XCTAssertNil(session.error)
+        XCTAssertFalse(session.reframing)
+    }
+
+    @MainActor
     func testRealMetalExportForAllViews() async throws {
         let session = Session()
         defer { session.clear() }
@@ -286,10 +362,6 @@ final class SessionTests: XCTestCase {
         let session = Session()
         session.preferReducedMotion = true
         session.sample()
-        final class Lifetime {
-            weak var study: Relief?
-            init(_ study: Relief) { self.study = study }
-        }
         let first = Lifetime(try await waitForMovie(session))
         XCTAssertNotNil(first.study)
         session.nudge(2, 0)
