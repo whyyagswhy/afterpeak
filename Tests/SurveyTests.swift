@@ -56,6 +56,75 @@ final class SurveyTests: XCTestCase {
         XCTAssertEqual(survey.histogram, [0, 0, 0, 0, 0, g.count, 0])
     }
 
+    func testAnIsolatedOutlierCanStartOrEndAGroup() throws {
+        let grid = Grid(width: 33, height: 2)
+        let terminal = [UInt32](repeating: 0x808080, count: grid.count)
+        for sensitivity in Sensitivity.allCases {
+            let delta = UInt32(sensitivity.rawValue)
+            let boundary = [UInt32](repeating: 0x808080 + 0x010101 * delta, count: grid.count)
+            for i in terminal.indices {
+                var frame = boundary
+                frame[i] += UInt32(1) << (8 * (i % 3))
+                let input = Movie(name: "Outlier", isSample: false, original: grid, grid: grid,
+                                  frames: [frame, boundary, terminal], times: [0, 0.2, 0.3], duration: 0.4)
+                let result = try Survey.measure(input, sensitivity: sensitivity)
+                XCTAssertEqual(result.changed, 1)
+                XCTAssertEqual(result.peak, i)
+                XCTAssertEqual(result.peakFrame, 1)
+            }
+        }
+    }
+
+    func testPackedSamplesMatchLastExcursionForEveryTailAndChannel() throws {
+        // Odd heights cover every tail length as the width increments.
+        // Vary alpha independently and mix strict boundaries with near misses.
+        var seed: UInt32 = 112
+        func random() -> UInt32 {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            return seed
+        }
+        for width in 2...67 {
+            let grid = Grid(width: width, height: 3)
+            let final = (0..<grid.count).map { _ in random() }
+            let times = (0...8).map { Double($0 * $0) / 120 }
+            for sensitivity in Sensitivity.allCases {
+                let threshold = sensitivity.rawValue
+                var frames = [[UInt32]]()
+                for k in 0..<8 {
+                    var frame = final
+                    for i in frame.indices {
+                        let shift = 8 * ((i + k) % 3)
+                        let value = Int((final[i] >> shift) & 255)
+                        let distance = threshold + Int(random() % 3) - 1
+                        let channel = value >= 128 ? value - distance : value + distance
+                        if i % 11 != 0 {
+                            frame[i] &= ~(UInt32(255) << shift)
+                            frame[i] |= UInt32(channel) << shift
+                        }
+                        frame[i] ^= random() & 0xff00_0000
+                    }
+                    frames.append(k == 5 ? frames[4] : frame)
+                }
+                frames.append(final)
+                let movie = Movie(name: "Boundary", isSample: false, original: grid, grid: grid,
+                                  frames: frames, times: times, duration: 0.6)
+                var expected = [UInt16](repeating: 0, count: grid.count)
+                for k in 0..<movie.end {
+                    for i in expected.indices {
+                        for shift in [0, 8, 16] {
+                            let sample = Int((frames[k][i] >> shift) & 255)
+                            let terminal = Int((final[i] >> shift) & 255)
+                            if abs(sample - terminal) > threshold { expected[i] = UInt16(k + 1) }
+                        }
+                    }
+                }
+                let survey = try Survey.measure(movie, sensitivity: sensitivity)
+                XCTAssertEqual(survey.arrival, expected, "Width \(width), sensitivity \(sensitivity)")
+                XCTAssertEqual(survey.changed, expected.filter { $0 != 0 }.count)
+            }
+        }
+    }
+
     func testUnchangedAndTolerance() throws {
         let flat = try Survey.measure(film([255,255]), sensitivity: .high)
         XCTAssertEqual(flat.latest, 0)
