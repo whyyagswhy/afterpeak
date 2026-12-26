@@ -44,7 +44,7 @@ extension Session {
         panel.allowedContentTypes = [.quickTimeMovie, .mpeg4Movie, UTType(filenameExtension: "m4v") ?? .mpeg4Movie]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.message = "Choose a local movie up to 30 seconds long. Afterpeak reads its frames on this Mac."
+        panel.message = "Choose a movie on this Mac, up to 30 seconds long."
         present(panel, on: window) { session, url in session.open(url) }
     }
 
@@ -57,7 +57,7 @@ extension Session {
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         let file = PlateFile.baseName(scene.survey.movie.name) + ".png"
-        panel.message = "Save “\(file)” with the current view and source detail. Existing files are kept."
+        panel.message = "Choose a folder for \(file). If the name is taken, Afterpeak adds a number."
         panel.prompt = "Export"
         present(panel, on: window) { session, directory in
             guard session.scene === scene else { return }

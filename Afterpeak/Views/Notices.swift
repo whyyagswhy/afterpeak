@@ -13,9 +13,9 @@ struct Notice: View {
             } else {
                 Ridge().foregroundStyle(ink.marker).frame(width: 53, height: 45)
             }
-            Text(error?.heading ?? "What finished last?")
+            Text(error?.heading ?? "Drop a screen recording here")
                 .font(.custom("Baskerville", size: 42))
-            Text(error?.message ?? "Drop a screen recording here. The parts that settle last will rise highest.")
+            Text(error?.message ?? "The parts that change last rise highest. Click a peak to see the frame when it happened.")
                 .font(.system(size: 16)).lineSpacing(4)
                 .foregroundStyle(ink.secondary)
                 .multilineTextAlignment(.center).frame(maxWidth: 402)
@@ -37,8 +37,8 @@ struct Notice: View {
                 }
             }
             .padding(.top, 8)
-            Text(error == .export ? "Your movie is unchanged." :
-                    "MOV, MP4 or M4V   ·   Up to 30 seconds   ·   Processed on this Mac")
+            Text(error == .export ? "Afterpeak didn't change your movie." :
+                    "MOV, MP4 or M4V   ·   Up to 30 seconds   ·   Analyzed on this Mac")
                 .font(.system(size: 12)).foregroundStyle(ink.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -54,8 +54,8 @@ struct Loading: View {
         VStack(spacing: 18) {
             Ridge().foregroundStyle(ink.marker).frame(width: 46, height: 40)
             VStack(spacing: 7) {
-                Text(session.loadingName == nil ? "Receiving movie" :
-                        progress < 0.84 ? "Reading frames" : "Lifting the relief")
+                Text(session.loadingName == nil ? "Waiting for the movie" :
+                        progress < 0.84 ? "Reading frames" : "Drawing the relief")
                     .font(.custom("Baskerville", size: 33))
                 if let name = session.loadingName {
                     Text(name)
@@ -65,7 +65,7 @@ struct Loading: View {
                 }
             }
             if session.loadingName == nil {
-                ProgressView().controlSize(.small).accessibilityLabel("Receiving movie")
+                ProgressView().controlSize(.small).accessibilityLabel("Waiting for the movie")
             } else {
                 HStack(spacing: 10) {
                     ProgressView(value: progress)
@@ -107,19 +107,19 @@ struct Guide: View {
     @ObservedObject var session: Session
     let ink: Ink
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack {
                 Ridge().foregroundStyle(ink.marker).frame(width: 30, height: 26)
                 Text("Reading a relief").font(.custom("Baskerville", size: 33))
                 Spacer()
             }
-            Text("Higher means later. Click a point to see the frame where it settled. In Movie or Map, drag around a detail to measure it alone.")
-            Text("A point settles when its color stays close to the final frame for the rest of the movie. Still means it was always in range.")
-            Text("Taller bars mean more points settled. Hover to preview or drag to scrub. Click the ring to return to the pin’s time. Pale areas settle later. The percentage excludes points that stayed still.")
+            Text("Click a peak to see when it settled. Higher points settled later. In Map or Movie, drag a box to measure just that area.")
+            Text("A point settles once it stays close to its final color. If it stayed that close the whole time, the pin reads Still.")
+            Text("Tall bars mean many points settled at once. Pale areas settle later. The percentage skips still points. Hover for the time, drag to scrub or click the ring to return to the pin.")
             Rule(ink: ink)
             GridShortcuts()
             HStack {
-                Text("Low, Medium and High allow differences of 48, 24 and 10 out of 255 per RGB channel.")
+                Text("Each RGB channel runs from 0 to 255. Low ignores differences up to 48, Medium up to 24 and High up to 10.")
                     .font(.system(size: 12)).foregroundStyle(ink.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 16)
@@ -128,7 +128,8 @@ struct Guide: View {
             }
         }
         .font(.system(size: 14)).lineSpacing(2)
-        .padding(27)
+        .padding(.horizontal, 27)
+        .padding(.vertical, 20)
         .frame(width: 514)
         .background(ink.stock)
         .foregroundStyle(ink.primary)
@@ -138,13 +139,13 @@ struct Guide: View {
 
 private struct GridShortcuts: View {
     var body: some View {
-        SwiftUI.Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 9) {
-            GridRow { Text("1   2   3"); Text("Relief, map, movie") }
+        SwiftUI.Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 6) {
+            GridRow { Text("1   2   3"); Text("Relief, Map, Movie") }
             GridRow { Text("Space   ←   →"); Text("Play, pause or step one frame") }
-            GridRow { Text("⇧ + arrows"); Text("Move the pin one sample") }
+            GridRow { Text("⇧ + arrows"); Text("Move the pin one grid point") }
             GridRow { Text("⌥ + arrows"); Text("Turn or tilt the relief") }
             GridRow { Text("F"); Text("Focus around the pin or show the full frame") }
-            GridRow { Text("↩    P    ⌘0"); Text("Jump to pin, jump to peak, reset view") }
+            GridRow { Text("↩    P    ⌘0"); Text("Go to the pin, find the last change, reset the relief") }
         }.font(.system(size: 13, weight: .medium))
     }
 }

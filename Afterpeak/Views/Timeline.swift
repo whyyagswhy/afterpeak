@@ -93,7 +93,7 @@ struct Timeline: View {
             }
             .accessibilityValue("Frame \(session.frame + 1) of \(movie.frames.count), \(milliseconds(reading.time)) milliseconds")
         }
-        .accessibilityHint("Each bar counts samples that settled in one interval. Use the arrow keys to step through frames.")
+        .accessibilityHint("Taller bars mean more points settled at the same time. Press the left or right arrow to step one frame.")
     }
 
     private var controls: some View {

@@ -34,7 +34,7 @@ struct ContentView: View {
                 RoundedRectangle(cornerRadius: 14).fill(ink.stock.opacity(0.92)).padding(10)
                 RoundedRectangle(cornerRadius: 14)
                     .strokeBorder(ink.marker, style: .init(lineWidth: 2, dash: [7,5])).padding(10)
-                Text("Drop a movie to lift it").font(.custom("Baskerville", size: 40))
+                Text("Drop to see what changed last").font(.custom("Baskerville", size: 40))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -72,8 +72,8 @@ struct ContentView: View {
                                 .accessibilityLabel("\(session.mode.label), \(scene.survey.movie.name)")
                                 .accessibilityValue(scene.survey.spokenReading(at: session.pin))
                                 .accessibilityHint(scene.survey.changed == 0
-                                    ? "Shift and arrow keys move the pin. Use Inspect to change the sensitivity."
-                                    : "Shift and arrow keys move the pin. P selects the last change.")
+                                    ? "Hold Shift and press an arrow key to move the pin. Change sensitivity in the Inspect menu."
+                                    : "Hold Shift and press an arrow key to move the pin. Press P to find the last change.")
                             if let preview {
                                 let still = !session.playing && scene.detail?.index == session.frame
                                     ? scene.detail?.image : nil
@@ -107,10 +107,10 @@ struct ContentView: View {
 
     private func exportWarning(_ source: String) -> some View {
         HStack(spacing: 4) {
-            Label("Couldn’t export “" + source + "”", systemImage: "exclamationmark.triangle")
+            Label("Couldn't save the PNG for " + source, systemImage: "exclamationmark.triangle")
                 .lineLimit(1).truncationMode(.middle)
                 .foregroundStyle(ink.accent)
-                .help("Couldn’t export “" + source + "”. Try again in a writable folder.")
+                .help("Couldn't save the PNG for " + source + ". Try a different folder.")
             Button { session.unsavedSource = nil } label: { Image(systemName: "xmark") }
                 .buttonStyle(QuietButton(ink: ink))
                 .accessibilityLabel("Dismiss export warning")
@@ -134,18 +134,18 @@ struct ContentView: View {
                 Label("Saved " + name, systemImage: "checkmark.circle.fill").foregroundStyle(ink.accent)
                     .lineLimit(1).truncationMode(.middle)
             } else if survey.changed == 0 {
-                Text(survey.focused ? "No change here. Try Full Frame." :
-                     session.sensitivity == .high ? "No change at this sensitivity. Try another movie." :
-                     "No change at this sensitivity. Try High.")
+                Text(survey.focused ? "No change here. Press F for the full frame." :
+                     session.sensitivity == .high ? "No change even at High sensitivity." :
+                     "No change here. Try High sensitivity.")
             } else if session.level < 1 && session.mode != .movie {
-                Text("\(survey.completion(at: session.frame)) settled" + (narrow ? "   ·   Pale is later" : "   ·   Pale areas settle later"))
+                Text("\(survey.completion(at: session.frame)) settled" + "   ·   Pale areas settle later")
                     .monospacedDigit()
             } else if session.mode == .flat {
-                Text("Click to inspect   ·   Drag to lift an area")
+                Text("Click a point   ·   Drag to select an area")
             } else if session.mode == .relief {
-                Text(narrow ? "Drag to turn   ·   Click to inspect" : "Drag to turn   ·   Click to inspect   ·   Higher means later")
+                Text(narrow ? "Drag to rotate   ·   Click to see a frame" : "Drag to rotate   ·   Click to see a frame   ·   Higher means later")
             } else {
-                Text("Space to play   ·   Drag to lift an area")
+                Text("Space to play or pause   ·   Drag to select an area")
             }
             Spacer(minLength: 0)
             Button(action: session.toggleArea) {
@@ -162,7 +162,7 @@ struct ContentView: View {
             Button { session.setMode(.relief, reset: true) } label: {
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 14, weight: .medium))
             }
-            .help("Reset the relief (⌘0)")
+            .help("Reset the view and rotation (⌘0)")
             .accessibilityLabel("Reset relief")
         }
         .buttonStyle(QuietButton(ink: ink))

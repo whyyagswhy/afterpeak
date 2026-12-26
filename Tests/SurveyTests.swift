@@ -137,10 +137,16 @@ final class SurveyTests: XCTestCase {
 
     func testSpokenReadingDistinguishesStaticPointAndStaticMovie() throws {
         let still = try Survey.measure(film([40, 40]), sensitivity: .balanced)
-        XCTAssertEqual(still.spokenReading(at: 1), "Still. No change at this sensitivity.")
+        XCTAssertEqual(still.spokenReading(at: 1), "No change at this sensitivity.")
         let partial = try Survey.measure(film([0, 200], times: [0, 0.4]), sensitivity: .balanced)
-        XCTAssertEqual(partial.spokenReading(at: 1), "Last change 400 milliseconds. Still at the pin.")
-        XCTAssertEqual(partial.spokenReading(at: 0), "Last change 400 milliseconds. Selected 400 milliseconds.")
+        XCTAssertEqual(partial.spokenReading(at: 1), "No change at the pin. Last change at 400 milliseconds.")
+        XCTAssertEqual(partial.spokenReading(at: 0), "The pin marks the last change at 400 milliseconds.")
+
+        let twoChanges = Movie(name: "Steps", isSample: false, original: partial.grid, grid: partial.grid,
+                               frames: [[0, 0, 0, 0], [200, 0, 0, 0], [200, 200, 0, 0]],
+                               times: [0, 0.2, 0.4], duration: 0.5)
+        let earlier = try Survey.measure(twoChanges, sensitivity: .balanced)
+        XCTAssertEqual(earlier.spokenReading(at: 0), "This point settled at 200 milliseconds. Last change at 400 milliseconds.")
     }
 
     func testSingleFrameRejected() {

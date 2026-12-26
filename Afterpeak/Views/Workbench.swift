@@ -12,11 +12,11 @@ struct TopBar: View {
                 Button(action: session.choose) {
                     Label("Open", systemImage: "folder").labelStyle(.titleAndIcon)
                 }
-                .help("Open a local movie (⌘O)")
+                .help("Open a movie on this Mac (⌘O)")
                 Button(action: session.exportPlate) {
                     Label(session.exporting ? "Saving…" : "Export", systemImage: "square.and.arrow.up")
                 }
-                .help("Export a PNG plate (⌘E)")
+                .help("Save this view as a PNG (⌘E)")
                 .disabled(!session.canExport)
             }
             .buttonStyle(QuietButton(ink: ink))
@@ -41,7 +41,7 @@ struct TopBar: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(active ? .isSelected : [])
-                        .help("Show \(mode.label.lowercased()) (\(mode.rawValue + 1))")
+                        .help("Show \(mode.label) (\(mode.rawValue + 1))")
                     }
                 }
                 .padding(3)
@@ -65,14 +65,14 @@ struct Details: View {
 
     private var aside: String {
         if survey.changed == 0 {
-            return "All \(movie.frames.count) frames stayed within \(survey.sensitivity.rawValue) levels of the final color at every sample."
+            return "All \(movie.frames.count) frames match the final colors within \(survey.sensitivity.rawValue) levels per RGB channel."
         }
         if !survey.focused {
-            return movie.isSample ? "Drop a screen recording to find what settles last." :
-                "Drag in Map or Movie to measure just one area."
+            return movie.isSample ? "Click a petal to check its timing, or drop in your own recording." :
+                "In Map or Movie, draw a box to time one part."
         }
-        if survey.wholeLatest == survey.latest { return "This area includes the last change." }
-        return "\(milliseconds(survey.wholeLatest - survey.latest)) ms before the full frame settled."
+        if survey.wholeLatest == survey.latest { return "The last change is inside this area." }
+        return "This area settled \(milliseconds(survey.wholeLatest - survey.latest)) ms before the full frame."
     }
 
     var body: some View {
@@ -103,12 +103,12 @@ struct Details: View {
                     .frame(height: compact ? 82 : 120)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(session.mode == .movie ? "Show relief" : "Show source movie")
-            .help("Switch between the source and relief (3 or 1)")
+            .accessibilityLabel(session.mode == .movie ? "Show relief" : "Show original movie")
+            .help("Switch between Movie (3) and Relief (1)")
             Spacer(minLength: 0).frame(maxHeight: compact ? 0 : 14)
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Text(atPeak ? "Last to settle" : pinTime > 0 ? "Settled at pin" : "At this pin")
+                    Text(atPeak ? "Last to settle" : "At the pin")
                         .font(.system(size: 14, weight: .medium))
                     Spacer()
                     Button(action: session.peak) {
@@ -138,7 +138,7 @@ struct Details: View {
                 let at = survey.fullIndex(session.pin)
                 Text("Grid   \(String(at % grid.width + 1)), \(String(at / grid.width + 1))")
                     .font(.system(size: 12, design: .monospaced)).foregroundStyle(ink.secondary)
-                    .help("Sample position on a \(grid.width) × \(grid.height) grid, starting at 1")
+                    .help("Column and row on a \(grid.width) × \(grid.height) grid. Both start at 1.")
             }
             if survey.changed > 0 {
                 VStack(spacing: 6) {
@@ -154,11 +154,11 @@ struct Details: View {
                 .foregroundStyle(ink.secondary)
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isStaticText)
-                .accessibilityLabel("Earliest to latest change, zero to \(milliseconds(survey.latest)) milliseconds")
+                .accessibilityLabel("Time scale, zero to \(milliseconds(survey.latest)) milliseconds")
             }
             if !compact {
                 if pinTime > 0 && pinTime < survey.latest {
-                    Text("\(milliseconds(survey.latest - pinTime)) ms before the peak")
+                    Text("\(milliseconds(survey.latest - pinTime)) ms before the last change")
                         .font(.system(size: 13, weight: .medium)).foregroundStyle(ink.secondary)
                 } else {
                     Text(aside)
@@ -192,7 +192,7 @@ struct Details: View {
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden).fixedSize()
                     .accessibilityLabel("Sensitivity, \(survey.sensitivity.name)")
-                    .help("Ignore color differences up to \(survey.sensitivity.rawValue) out of 255 per channel")
+                    .help("Allow a difference of \(survey.sensitivity.rawValue) out of 255 in each RGB channel")
                 }
             }
         }

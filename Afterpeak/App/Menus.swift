@@ -91,7 +91,7 @@ final class Menus: NSObject, NSMenuItemValidation {
         item(file, "Open Sample", "o", [.command, .shift], check: any, m.sample)
         item(file, "Clear View", "k", check: { any($0) && (m.scene != nil || m.error != nil || m.loading != nil) }, m.clear)
         file.addItem(.separator())
-        item(file, "Export Plate…", "e", .command, check: { _ in m.canExport }, m.exportPlate)
+        item(file, "Export PNG…", "e", .command, check: { _ in m.canExport }, m.exportPlate)
         item(file, "Export Beside Movie", "e", [.command, .shift], check: { _ in
             m.canExport && m.sourceDirectory != nil
         }, m.saveBesideMovie)

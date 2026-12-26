@@ -5,9 +5,9 @@ enum RenderIssue: LocalizedError {
     case gpu, memory, render
     var errorDescription: String? {
         switch self {
-        case .gpu: return "This display needs a Metal-capable Mac to draw the relief."
-        case .memory: return "The map ran out of graphics memory. Try a smaller window or movie."
-        case .render: return "The relief couldn’t be drawn. Try opening the movie again."
+        case .gpu: return "Afterpeak couldn't start the 3D view. Check that your Mac supports Metal."
+        case .memory: return "There's not enough graphics memory. Make the window smaller or try a smaller movie."
+        case .render: return "Afterpeak couldn't draw the relief. Try reopening the movie."
         }
     }
 }

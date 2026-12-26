@@ -98,7 +98,7 @@ final class SessionTests: XCTestCase {
         session.cancel()
         XCTAssertTrue(session.canInspect)
         session.reportExportFailure()
-        XCTAssertEqual(session.error?.heading, "Couldn’t save the plate")
+        XCTAssertEqual(session.error?.heading, "Couldn't save the PNG")
         XCTAssertTrue(session.scene === old)
         session.cancel()
         let provider = NSItemProvider(object: url as NSURL)

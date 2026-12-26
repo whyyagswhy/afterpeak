@@ -173,9 +173,13 @@ struct Survey: Sendable {
     /// The sentinel at frame zero denotes a location that was always in
     /// tolerance. Reading it aloud as a timestamp would imply a real event.
     func spokenReading(at cell: Int) -> String {
-        guard changed > 0 else { return "Still. No change at this sensitivity." }
-        let local = arrival[cell] == 0 ? "Still at the pin." : "Selected \(milliseconds(time(cell))) milliseconds."
-        return "Last change \(milliseconds(latest)) milliseconds. \(local)"
+        guard changed > 0 else { return "No change at this sensitivity." }
+        let last = milliseconds(latest)
+        if arrival[cell] == peakFrame {
+            return "The pin marks the last change at \(last) milliseconds."
+        }
+        let pin = arrival[cell] == 0 ? "No change at the pin." : "This point settled at \(milliseconds(time(cell))) milliseconds."
+        return "\(pin) Last change at \(last) milliseconds."
     }
 
     func time(_ cell: Int) -> Double { movie.times[Int(arrival[cell])] }

@@ -7,13 +7,13 @@ enum Problem: Equatable {
     case export
 
     var heading: String {
-        self == .export ? "Couldn’t save the plate" : "Couldn’t make a relief"
+        self == .export ? "Couldn't save the PNG" : "Couldn't show this movie"
     }
 
     var message: String {
         switch self {
         case let .movie(reason): return reason
-        case .export: return "No PNG was saved. Choose a writable folder with enough space and try again."
+        case .export: return "Try another folder. Check that you can save files there and have enough free space."
         }
     }
 }
@@ -147,7 +147,7 @@ final class Session: ObservableObject {
 
     func sample() {
         guard let url = Bundle(for: Session.self).url(forResource: "Bloom", withExtension: "mp4") else {
-            fail("The included film is missing. Open a movie from this Mac.")
+            fail("Afterpeak can't find Bloom. Open a movie of your own or reinstall the app to get the sample back.")
             return
         }
         open(url, sample: true)

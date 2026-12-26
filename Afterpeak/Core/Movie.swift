@@ -85,18 +85,18 @@ enum FilmError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notLocal: return "Choose a movie stored on this Mac."
-        case .unreadable: return "The movie couldn’t be read. Check access or choose another file."
-        case .noVideo: return "This file has no readable video track. Try a MOV, MP4 or M4V recording."
-        case .unsupported: return "This movie couldn’t be decoded. Try a local H.264 or HEVC export."
-        case .tooLong: return "Choose a shorter take. Afterpeak reads up to 30 seconds at a time."
-        case .tooLarge: return "Choose a movie up to 4K. This frame size is outside the supported range."
-        case .tooManyFrames: return "This clip exceeds 1,801 frames. Trim it or choose a lower frame rate."
-        case .tooMany: return "This take needs too much memory. Try a shorter or lower frame-rate clip."
-        case .tooShort: return "A single frame can’t show movement. Choose a movie with at least two frames."
-        case .timing: return "The frames don’t have a usable timeline. Try exporting the clip again."
-        case .timedOut: return "Reading took too long. Try a shorter clip stored directly on this Mac."
-        case .multiple: return "Drop one movie at a time to make a relief."
+        case .notLocal: return "Save a copy of the movie on this Mac, then open it here."
+        case .unreadable: return "Check that you have permission to read the file. If it's in iCloud, download it first."
+        case .noVideo: return "Choose a MOV, MP4 or M4V file with a video track that macOS can read."
+        case .unsupported: return "Try exporting the movie as H.264 or HEVC, then open the new file."
+        case .tooLong: return "Trim the movie to 30 seconds or less, then try again."
+        case .tooLarge: return "This frame size or shape won't fit. Try a standard size such as 1920 × 1080."
+        case .tooManyFrames: return "This movie has more than 1,801 frames. Trim it or export it at a lower frame rate."
+        case .tooMany: return "The frames won't fit in memory. Trim the movie or export it at a lower frame rate."
+        case .tooShort: return "Choose a movie with at least two frames so Afterpeak can compare them."
+        case .timing: return "Afterpeak can't tell when the frames should play. Try exporting the movie again."
+        case .timedOut: return "The movie took too long to open. Try a shorter clip saved on this Mac."
+        case .multiple: return "Open one movie at a time."
         }
     }
 }

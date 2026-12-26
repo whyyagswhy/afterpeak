@@ -115,7 +115,7 @@ enum PrintPlate {
         let sourceFrame = camera.tint < 0.5
         let map = camera.raised < 0.5
         let view = sourceFrame ? "FRAME" : map ? "MAP" : "RELIEF"
-        let scopeName = (movie.isSample ? "SAMPLE" : "LOCAL") + (survey.focused ? " AREA" : " MOVIE")
+        let scopeName = survey.focused ? "SELECTED AREA" : (movie.isSample ? "SAMPLE MOVIE" : "FULL FRAME")
         var start = 40.0
         if !sourceFrame, let reference = reference(survey, frame: frame) {
             stamp(reference, grid: survey.grid, pin: pin, ink: ink, in: ctx)
@@ -129,7 +129,7 @@ enum PrintPlate {
               740, 26, 420, small, color: secondary, align: .right)
         let detail = survey.arrival[pin] == 0 ? "Still" : milliseconds(survey.time(pin)) + " ms"
         let reading = survey.changed > 0 && survey.arrival[pin] == survey.peakFrame ? "Last to settle" :
-                      survey.arrival[pin] == 0 ? "At pin" : "Pin settled"
+                      "At the pin"
         label(reading + "   " + detail, 732, 53, 428, .monospacedDigitSystemFont(ofSize: 23, weight: .medium),
               color: main, align: .right)
         NSColor(ink.rule).setFill()
@@ -142,14 +142,14 @@ enum PrintPlate {
         ring.lineWidth = 2.5
         ring.stroke()
         let message: String
-        if sourceFrame { message = "Source frame. The ring marks the selected sample." }
-        else if survey.changed == 0 { message = "No change crossed the chosen threshold." }
+        if sourceFrame { message = "The ring marks the pin on the original frame." }
+        else if survey.changed == 0 { message = "No change at this sensitivity." }
         else if level >= 1 && survey.focused && survey.latest < survey.wholeLatest {
             message = "This area settled \(milliseconds(survey.wholeLatest - survey.latest)) ms before the full frame."
         }
-        else if level < 1 { message = "\(survey.completion(at: frame)) of the changing area settled. Pale areas settle later." }
-        else if map { message = "Warm colors mark later changes. Gray areas stayed still." }
-        else { message = "The areas that settled last rise highest." }
+        else if level < 1 { message = "\(survey.completion(at: frame)) of the points that changed have settled. Pale areas settle later." }
+        else if map { message = "Warmer colors show later changes. Gray areas stayed still." }
+        else { message = "Higher points settled later." }
         label(message, 40, 749, 670, body, color: main)
         let origin = survey.fullIndex(pin)
         let scope = survey.focused ? "   ·   Area \(survey.grid.width) × \(survey.grid.height)" : ""

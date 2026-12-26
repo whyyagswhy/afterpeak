@@ -14,7 +14,7 @@
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
-<key>NSHumanReadableCopyright</key><string>Afterpeak · Local motion studies</string>
+<key>NSHumanReadableCopyright</key><string>Afterpeak analyzes recordings on your Mac.</string>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>Movie</string>
 <key>LSItemContentTypes</key><array><string>public.mpeg-4</string><string>com.apple.quicktime-movie</string><string>com.apple.m4v-video</string></array>
