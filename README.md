@@ -7,8 +7,8 @@
 <p align="center">Turn a screen recording into a 3D map of what finished moving last.</p>
 
 <p align="center">
-  <a href="#install"><strong>Install on macOS</strong></a> ·
-  <a href="./docs/demo.md">16-second demo</a> ·
+  <a href="#install"><strong>Install on Mac</strong></a> ·
+  <a href="./docs/demo.md">Demo</a> ·
   <a href="./docs/guide.md">Guide</a> ·
   <a href="https://github.com/whyyagswhy/afterpeak/releases">Releases</a>
 </p>
@@ -22,7 +22,7 @@
   </a>
 </p>
 
-The panel slides in. The text appears. Something still feels slow.
+A sheet can finish sliding into place while its buttons are still fading in. Afterpeak shows you the gap.
 
 Drop the recording onto Afterpeak. The parts that settle last rise highest. Click a peak to jump to its frame, then step back once to see what changed. Draw a box around the panel to leave out a blinking cursor or a clock.
 
@@ -44,9 +44,9 @@ Prefer a fixed version or Xcode? See the [build and update guide](./docs/build.m
 
 ## Try it in ten seconds
 
-Afterpeak opens **Bloom**, a two-second sample. Drag to turn it. Click a low petal, then press **P** to jump back to the last change. The peak reads **1,600 ms**. The final 400 ms hold still.
+Afterpeak opens **Bloom**, a two-second sample. Drag to turn it. Click a low petal, then press **P** to jump back to the last change. The peak reads **1,600 ms**. The flower stays still for the last 400 ms.
 
-For your own clip, press **⇧⌘5**, record one action and leave a quiet moment at the end. Drop a local MOV, MP4 or M4V onto the window. Keep it under 30 seconds and at most 1,801 frames.
+For your own clip, press **⇧⌘5**, record one action and leave a quiet moment at the end. Drop a local MOV, MP4 or M4V onto the window. The limit is 30 seconds and 1,801 frames.
 
 | Press | What happens |
 | --- | --- |
@@ -63,10 +63,17 @@ Open [Relay.mov](./docs/examples/Relay.mov), the two-second example in this repo
 
 [![The small button in Relay rises twice as high as the last text row.](./docs/images/relay.webp)](./docs/guide.md#measure-the-gap)
 
-[Repeat the measurement](./docs/guide.md#measure-the-gap) · [See the exported PNG](./docs/guide.md#export-a-plate)
+[Repeat the measurement](./docs/guide.md#measure-the-gap) · [See the exported plate](./docs/guide.md#export-a-plate)
 
 ## Under the hood
 
 SwiftUI and AppKit run the window. AVFoundation decodes the movie, Accelerate scales the frames, and Metal draws the relief. The height measures **visible change in the recording**. A small fade can disappear when sampled, and a moving cursor can become the highest point. Afterpeak can show where to look. It can’t identify which function made a frame late.
+
+<details>
+<summary>Test coverage and hardware limits</summary>
+
+The first release passed 55 native tests on Apple silicon. We also checked keyboard navigation, accessibility labels, local imports and PNG exports in the running app. Physical Intel and older Macs, mixed-scale displays, trackpad momentum, an actual sleep and wake cycle, spoken VoiceOver feedback and interruptions on a live network share still need hands-on verification.
+
+</details>
 
 [Development](./CONTRIBUTING.md) · [Performance measurements](./docs/performance.md) · [Release notes](./CHANGELOG.md) · [Press kit](./docs/brand/README.md)

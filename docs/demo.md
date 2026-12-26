@@ -9,12 +9,12 @@
 
 This is a recording of the Mac app running its bundled sample. The full movie and captions are also in [examples](./examples).
 
-| Time | Try it yourself |
+| Seconds | Try it yourself |
 | --- | --- |
-| 0–4 s | Press **3** for Movie, then **1** to raise the relief. Drag to see the far side of the 1,600 ms peak. |
-| 4–6 s | Press **2**. Click a green petal. This recording lands on frame 42, at 683 ms. |
-| 6–10 s | Press **1**. The pale slopes are still changing. Press **Space** to let the movie finish. |
-| 10–14 s | Press **3** and drag a box around the left petals. The area in the demo settles 350 ms earlier than the full flower. Your box may differ. |
-| 14–16 s | Press **F** to go back to the whole frame. |
+| 0–4 | Press **3** for Movie, then **1** to raise the relief. Drag to see the far side of the 1,600 ms peak. |
+| 4–6 | Press **2**. Click a green petal. This recording lands on frame 42, at 683 ms. |
+| 6–10 | Press **1**. The pale slopes are still changing. Press **Space** to let the movie finish. |
+| 10–14 | Press **3** and drag a box around the left petals. The area in the demo settles 350 ms earlier than the full flower. Your box may differ. |
+| 14–16 | Press **F** to go back to the whole frame. |
 
 [Read the guide](./guide.md) · [Try the late button example](./guide.md#measure-the-gap)

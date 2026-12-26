@@ -70,7 +70,9 @@ The [full-size PNG](https://github.com/whyyagswhy/afterpeak/releases/download/v1
 | Return · P · ⌘0 | Jump to pin, jump to last change, reset relief |
 | F · ⌘Z · ⇧⌘Z | Focus or show full frame, undo, redo |
 | ⌘E · ⇧⌘E | Export to a folder or beside the movie |
-| ⌘/ | Open the in-app guide |
+| Tab · ⇧Tab | Move focus between the picture and the timeline |
+| ⌘/ · ⌃⌘F | Open the guide or toggle full screen |
+| ⌘M · ⌘H · ⌘W · ⌘Q | Minimize, hide, close or quit |
 
 Use **View → Appearance** to choose Light, Dark or System. **View → Reduce Motion** limits animation within Afterpeak. The app also respects the system preference.
 
