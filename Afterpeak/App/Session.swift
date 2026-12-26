@@ -188,7 +188,7 @@ final class Session: ObservableObject {
                 } else if let reuse, let reframe {
                     survey = try reuse.examining(reframe.area)
                 } else if let reuse {
-                    survey = try Survey.measure(reuse.movie, sensitivity: value, area: reuse.area)
+                    survey = try reuse.changingSensitivity(to: value)
                 } else { throw FilmError.unreadable }
                 update(0.88)
                 let mesh = try MeshData.make(survey)
