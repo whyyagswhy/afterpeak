@@ -1,5 +1,6 @@
 import Foundation
 import CoreGraphics
+import simd
 
 struct Survey: Sendable {
     let movie: Movie
@@ -35,6 +36,9 @@ struct Survey: Sendable {
         var changed = 0
         try terminal.withUnsafeBufferPointer { reference in
             try arrival.withUnsafeMutableBufferPointer { result in
+                let group = SIMD16<UInt16>.scalarCount
+                let finalBytes = UnsafeRawBufferPointer(reference)
+                let stampBytes = UnsafeRawBufferPointer(result)
                 for k in (0..<movie.end).reversed() {
                     try Task.checkCancellation()
                     let frame = movie.frames[k]
@@ -42,14 +46,29 @@ struct Survey: Sendable {
                     // chance to be out of tolerance at any of these samples.
                     if frame == movie.frames[k + 1] { continue }
                     frame.withUnsafeBufferPointer { pixels in
-                        for i in 0..<n where result[i] == 0 {
-                            let a = pixels[i], b = reference[i]
-                            if a == b { continue }
-                            if abs(Int(a & 255) - Int(b & 255)) > limit ||
-                                abs(Int((a >> 8) & 255) - Int((b >> 8) & 255)) > limit ||
-                                abs(Int((a >> 16) & 255) - Int((b >> 16) & 255)) > limit {
-                                result[i] = UInt16(k + 1)
-                                changed += 1
+                        let bytes = UnsafeRawBufferPointer(pixels)
+                        // Reject complete groups only when every stamp is already set
+                        // or all channel deltas fit. Alpha can only send a group to
+                        // the RGB test below. A partial group always takes that path.
+                        for start in stride(from: 0, to: n, by: group) {
+                            let stop = min(n, start + group)
+                            if stop - start == group {
+                                let marked = stampBytes.loadUnaligned(fromByteOffset: start * 2, as: SIMD16<UInt16>.self)
+                                if simd_reduce_min(marked) > 0 { continue }
+                                let current = bytes.loadUnaligned(fromByteOffset: start * 4, as: SIMD64<UInt8>.self)
+                                let last = finalBytes.loadUnaligned(fromByteOffset: start * 4, as: SIMD64<UInt8>.self)
+                                let difference = simd_max(current, last) &- simd_min(current, last)
+                                if simd_reduce_max(difference) <= limit { continue }
+                            }
+                            for i in start..<stop where result[i] == 0 {
+                                let a = pixels[i], b = reference[i]
+                                if a == b { continue }
+                                if abs(Int(a & 255) - Int(b & 255)) > limit ||
+                                    abs(Int((a >> 8) & 255) - Int((b >> 8) & 255)) > limit ||
+                                    abs(Int((a >> 16) & 255) - Int((b >> 16) & 255)) > limit {
+                                    result[i] = UInt16(k + 1)
+                                    changed += 1
+                                }
                             }
                         }
                     }
