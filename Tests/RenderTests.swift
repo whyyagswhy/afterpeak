@@ -1,7 +1,58 @@
 import AppKit
+import Metal
 import XCTest
 
 final class RenderTests: XCTestCase {
+    @MainActor
+    func testStageSkipsOnlyUnchangedMetalInputs() throws {
+        let grid = Grid(width: 8, height: 8)
+        var frames = [[UInt32]]()
+        for value: UInt32 in [0, 0, 1, 255, 255, 255] {
+            var pixels = [UInt32](repeating: 0xff_000000, count: grid.count)
+            pixels[grid.count - 1] |= value
+            Reader.append(pixels, to: &frames)
+        }
+        let movie = Movie(name: "Holds", isSample: false, original: grid, grid: grid,
+                          frames: frames, times: [0, 0.2, 0.4, 0.5, 0.7, 0.8], duration: 1)
+        let survey = try Survey.measure(movie, sensitivity: .balanced)
+        let engine = try SurfaceEngine()
+        let scene = try Relief(survey: survey, mesh: MeshData.make(survey), engine: engine)
+        let otherSurvey = try split()
+        let other = try Relief(survey: otherSurvey, mesh: MeshData.make(otherSurvey), engine: engine)
+        func stage(_ frame: Int, _ source: Relief? = nil, camera: Camera = .home, dark: Bool = false,
+                   level: Double = 1, revision: UInt = 0, playing: Bool = false) -> Stage {
+            Stage(scene: source ?? scene, revision: revision, camera: camera, frame: frame, dark: dark,
+                  level: level, mode: camera == .movie ? .movie : .relief, playingSource: playing,
+                  onMeasure: {}, onPick: { _ in }, onFocus: { _ in }, onMarquee: { _ in },
+                  onTurn: { _, _ in }, onEnd: { _ in }, failure: { _ in })
+        }
+        let previous = stage(3)
+        XCTAssertTrue(previous.needsFrame(after: nil))
+        XCTAssertFalse(previous.needsFrame(after: previous))
+        XCTAssertFalse(stage(4).needsFrame(after: previous))
+        XCTAssertFalse(previous.needsFrame(after: stage(5)))
+        XCTAssertTrue(stage(2).needsFrame(after: stage(1))) // one channel differs
+        XCTAssertTrue(stage(1, level: 0.4).needsFrame(after: stage(0, level: 0)))
+        XCTAssertTrue(stage(4, dark: true).needsFrame(after: previous))
+        XCTAssertTrue(stage(4, camera: Camera(yaw: 0.43)).needsFrame(after: previous))
+        XCTAssertTrue(stage(4, revision: 1).needsFrame(after: previous))
+        XCTAssertTrue(stage(0, other).needsFrame(after: previous))
+        let playing = stage(3, camera: .movie, playing: true)
+        XCTAssertFalse(stage(4, camera: .movie).needsFrame(after: stage(3, camera: .movie)))
+        XCTAssertTrue(playing.needsFrame(after: stage(3, camera: .movie)))
+        XCTAssertFalse(stage(2, camera: .movie, playing: true).needsFrame(after: playing))
+        XCTAssertTrue(stage(4, camera: .movie).needsFrame(after: playing))
+
+        // The detail is only used for its own index, even on an identical grid.
+        let spec = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm,
+                                                             width: 8, height: 8, mipmapped: false)
+        scene.detail = FrameTexture(index: 4, image: try XCTUnwrap(movie.image(at: 4)),
+                                    texture: try XCTUnwrap(engine.device.makeTexture(descriptor: spec)))
+        XCTAssertTrue(stage(4, camera: .movie).needsFrame(after: stage(3, camera: .movie)))
+        XCTAssertTrue(previous.needsFrame(after: stage(4)))
+        XCTAssertFalse(stage(5).needsFrame(after: previous))
+    }
+
     /// First change after 1/60s, last after 29s. A blanket percentage
     /// cutoff on height would incorrectly turn the first third into paper.
     private func split() throws -> Survey {

@@ -40,10 +40,24 @@ struct Stage: NSViewRepresentable {
             view.resetGesture()
             view.window?.invalidateCursorRects(for: view)
         }
-        let pictureChanged = previous?.frame != frame || previous?.level != level || previous?.revision != revision
-        if previous?.scene !== scene || previous?.camera != camera || previous?.dark != dark ||
-            previous?.playingSource != playingSource || (!playingSource && pictureChanged) {
-            view.requestFrame()
+        view.requestFrame(changed: needsFrame(after: previous))
+    }
+
+    func needsFrame(after previous: Stage?) -> Bool {
+        guard let previous, previous.scene === scene, previous.camera == camera, previous.dark == dark,
+              previous.playingSource == playingSource else { return true }
+        if playingSource { return false }
+        if previous.level != level || previous.revision != revision { return true }
+        if previous.frame == frame { return false }
+        // A sharp still belongs to just one index, even when the grids match.
+        if let sharp = scene.detail?.index, sharp == frame || sharp == previous.frame { return true }
+        // Reader shares storage for exact holds. Compare live buffers in place
+        // so a different picture never incurs a full pixel scan on the UI thread.
+        let frames = scene.survey.movie.frames
+        return frames[frame].withUnsafeBufferPointer { current in
+            frames[previous.frame].withUnsafeBufferPointer { prior in
+                current.baseAddress != prior.baseAddress
+            }
         }
     }
 }
@@ -84,8 +98,9 @@ final class SurfaceView: MTKView {
     private var displayedSize = CGSize.zero
     private var drawing = false
 
-    func requestFrame() {
-        dirty = true
+    func requestFrame(changed: Bool = true) {
+        if changed { dirty = true }
+        // Retry a missing drawable or a resize even on a held picture.
         drawIfReady()
     }
 

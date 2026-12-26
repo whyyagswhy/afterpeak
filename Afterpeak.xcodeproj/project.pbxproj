@@ -48,6 +48,7 @@
 		9D0FD3DD9CB19C19195840A8 /* StudioEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD6CA16650AD33089DD00A05 /* StudioEvents.swift */; };
 		A1C0581A59E84AE3FB7576A9 /* Afterpeak.icns in Resources */ = {isa = PBXBuildFile; fileRef = AF96460AC6F885D277F46E06 /* Afterpeak.icns */; };
 		B7FA71FB483F92E33B7D4A27 /* SessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970BEE742DE22D51D37FE069 /* SessionTests.swift */; };
+		BFAD1C49B195DA5A9118EB4A /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2653E6B9A2ED65B356798A13 /* Stage.swift */; };
 		BFC8602D589B60CC89A3C686 /* Surface.txt in Resources */ = {isa = PBXBuildFile; fileRef = 5F48D976B20CAA86940F0B46 /* Surface.txt */; };
 		C1094348501718B8C403E635 /* MotionClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13D2C948F94CC0372F219BA5 /* MotionClock.swift */; };
 		D2319589D294E369EF2C3C6B /* AreaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E54A1BBC7E456D6F931C29 /* AreaTests.swift */; };
@@ -358,6 +359,7 @@
 				63F0C6832E8BBE76C986C398 /* RenderTests.swift in Sources */,
 				E00D9EAC71D743F2E11FC889 /* Session.swift in Sources */,
 				B7FA71FB483F92E33B7D4A27 /* SessionTests.swift in Sources */,
+				BFAD1C49B195DA5A9118EB4A /* Stage.swift in Sources */,
 				9A7C2B2B69BA34B003389A9E /* StudioEvents.swift in Sources */,
 				40B08ECA5F109E0D2401A07A /* StudyArea.swift in Sources */,
 				D8EB78C0BF7A1A927C1D4480 /* Style.swift in Sources */,
