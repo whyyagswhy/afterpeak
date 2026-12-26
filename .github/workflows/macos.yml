@@ -1,0 +1,36 @@
+name: macOS
+
+on:
+  public:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swiftc -version
+      - name: Build the app and run core tests
+        run: ./script/test.sh --core
+      - name: Verify the Xcode release build
+        run: ./script/build_and_run.sh --build-only
+      - name: Install from source in a temporary folder
+        run: ./script/check_install.sh

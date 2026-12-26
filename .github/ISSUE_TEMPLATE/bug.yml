@@ -1,0 +1,34 @@
+name: Bug report
+description: Report incorrect timing, a crash or an interaction that went wrong.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. Please use Bloom or Relay if you can.
+        Leave out personal recordings, file paths, system reports and account details.
+  - type: input
+    id: environment
+    attributes:
+      label: Versions and Mac
+      description: Include your macOS version, Afterpeak version and Apple silicon or Intel.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Give the shortest sequence you can repeat. Include view, sensitivity and selected area if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what did you see?
+    validations:
+      required: true
+  - type: input
+    id: input
+    attributes:
+      label: Movie details
+      description: Optional. Container, frame dimensions, duration and approximate frame rate are useful.
