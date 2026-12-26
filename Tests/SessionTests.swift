@@ -300,6 +300,181 @@ final class SessionTests: XCTestCase {
     }
 
     @MainActor
+    func testAreaReturnReusesTwoRecentGeometries() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        let whole = try await waitForMovie(session)
+        let area = whole.survey.area.around(whole.survey.peak)
+        let tiny = try XCTUnwrap(area.enclosing(.zero, .zero))
+
+        session.setMode(.movie)
+        session.seek(77)
+        await session.sharpen(session.stillKey)
+        XCTAssertNotNil(whole.detail)
+        let photo = try whole.colors(at: 77, device: whole.engine.device)
+        session.toggleArea()
+        let crop = try await waitForMovie(session)
+        session.undoInspection()
+        let restored = try await waitForMovie(session)
+        XCTAssertFalse(restored === whole)
+        XCTAssertTrue(restored.field === whole.field)
+        XCTAssertTrue(restored.indices === whole.indices)
+        XCTAssertEqual(restored.indexCount, whole.indexCount)
+        XCTAssertNil(restored.detail)
+        XCTAssertFalse(try restored.colors(at: 77, device: restored.engine.device) === photo)
+        XCTAssertEqual(session.frame, 77)
+        XCTAssertEqual(session.mode, .movie)
+        session.redoInspection()
+        let redone = try await waitForMovie(session)
+        XCTAssertTrue(redone.field === crop.field)
+
+        session.focus(tiny)
+        let nested = try await waitForMovie(session)
+        XCTAssertEqual(nested.survey.area, tiny)
+        session.undoInspection()
+        let parent = try await waitForMovie(session)
+        XCTAssertTrue(parent.field === crop.field)
+        session.undoInspection()
+        let outer = try await waitForMovie(session)
+        XCTAssertTrue(outer.field === whole.field, "Both levels should survive a small nested crop")
+        XCTAssertEqual(outer.survey.arrival, whole.survey.arrival)
+        session.redoInspection()
+        let again = try await waitForMovie(session)
+        XCTAssertTrue(again.indices === crop.indices)
+        session.toggleArea()
+        let full = try await waitForMovie(session)
+        XCTAssertTrue(full.field === outer.field)
+        XCTAssertEqual(session.frame, whole.survey.movie.end)
+        XCTAssertEqual(session.mode, .relief)
+    }
+
+    @MainActor
+    func testAreaReturnEvictsByBytesAndRecency() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        let full = try await waitForMovie(session)
+        let origin = full.survey.area
+        let large = try XCTUnwrap(origin.enclosing(.zero, CGPoint(x: 0.95, y: 0.95)))
+        let small = try XCTUnwrap(origin.enclosing(.zero, CGPoint(x: 0.10, y: 0.10)))
+        let other = try XCTUnwrap(origin.enclosing(CGPoint(x: 0.40, y: 0.40), CGPoint(x: 0.50, y: 0.50)))
+        let third = try XCTUnwrap(origin.enclosing(CGPoint(x: 0.70, y: 0.70), CGPoint(x: 0.80, y: 0.80)))
+        session.focus(large)
+        let wide = try await waitForMovie(session)
+        XCTAssertGreaterThan(full.areaSnapshot.bufferBytes + wide.areaSnapshot.bufferBytes, Session.areaBufferBudget)
+        session.focus(small)
+        let first = try await waitForMovie(session)
+        session.focus(origin)
+        let rebuilt = try await waitForMovie(session)
+        XCTAssertFalse(rebuilt.field === full.field)
+        XCTAssertEqual(rebuilt.survey.arrival, full.survey.arrival)
+
+        session.focus(small)
+        let returned = try await waitForMovie(session)
+        XCTAssertTrue(returned.indices === first.indices)
+        session.focus(other)
+        let middle = try await waitForMovie(session)
+        session.focus(third)
+        let last = try await waitForMovie(session)
+        XCTAssertLessThan(first.areaSnapshot.bufferBytes + middle.areaSnapshot.bufferBytes +
+                          last.areaSnapshot.bufferBytes, Session.areaBufferBudget)
+        session.focus(origin)
+        _ = try await waitForMovie(session)
+        session.focus(small)
+        let expired = try await waitForMovie(session)
+        XCTAssertFalse(expired.field === first.field)
+        XCTAssertEqual(expired.survey.arrival, first.survey.arrival)
+    }
+
+    @MainActor
+    func testAreaBuffersReleaseOnSensitivityReplacementAndClear() async throws {
+        final class Buffer {
+            weak var value: AnyObject?
+            init(_ buffer: AnyObject?) { value = buffer }
+        }
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        _ = try await waitForMovie(session)
+        let original = Buffer(session.scene?.field)
+        session.toggleArea()
+        _ = try await waitForMovie(session)
+        XCTAssertNotNil(original.value)
+        let detail = Buffer(session.scene?.indices)
+        session.changeSensitivity(.high)
+        _ = try await waitForMovie(session)
+        XCTAssertNil(original.value)
+        XCTAssertNil(detail.value)
+        let changed = Buffer(session.scene?.field)
+        session.toggleArea()
+        _ = try await waitForMovie(session)
+        XCTAssertNotNil(changed.value)
+        session.sample()
+        _ = try await waitForMovie(session)
+        XCTAssertNil(changed.value)
+        let replaced = Buffer(session.scene?.indices)
+        session.toggleArea()
+        _ = try await waitForMovie(session)
+        XCTAssertNotNil(replaced.value)
+        session.clear()
+        XCTAssertNil(replaced.value)
+    }
+
+    @MainActor
+    func testAreaReturnSurvivesCancellationAndInvalidatesOnReplace() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        let first = try await waitForMovie(session)
+        session.toggleArea()
+        let cropped = try await waitForMovie(session)
+        session.undoInspection()
+        session.cancel()
+        await Task.yield()
+        XCTAssertTrue(session.scene === cropped)
+        XCTAssertTrue(session.history.canUndo)
+        XCTAssertFalse(session.history.canRedo)
+        session.open(FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mov"))
+        for _ in 0..<100 where session.loading != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertNotNil(session.error)
+        session.cancel()
+        session.toggleArea()
+        let full = try await waitForMovie(session)
+        XCTAssertTrue(full.field === first.field)
+        session.toggleArea()
+        _ = try await waitForMovie(session)
+        session.changeSensitivity(.low)
+        _ = try await waitForMovie(session)
+        session.toggleArea()
+        let lower = try await waitForMovie(session)
+        XCTAssertFalse(lower.field === full.field)
+        XCTAssertEqual(lower.survey.sensitivity, .low)
+        XCTAssertEqual(lower.survey.arrival, try Survey.measure(first.survey.movie, sensitivity: .low).arrival)
+        session.toggleArea()
+        _ = try await waitForMovie(session)
+        session.undoInspection()
+        session.sample()
+        let next = try await waitForMovie(session)
+        XCTAssertNotEqual(next.survey.movie.id, first.survey.movie.id)
+        session.toggleArea()
+        let newCrop = try await waitForMovie(session)
+        XCTAssertEqual(newCrop.survey.movie.id, next.survey.movie.id)
+        XCTAssertFalse(newCrop.indices === cropped.indices)
+        session.undoInspection()
+        session.clear()
+        await Task.yield()
+        XCTAssertNil(session.scene)
+        XCTAssertFalse(session.history.canUndo)
+    }
+
+    @MainActor
     func testSharpFrameFollowsExactTimeAndOrientation() async throws {
         let session = Session()
         defer { session.clear() }

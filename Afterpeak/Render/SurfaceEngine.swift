@@ -177,6 +177,32 @@ final class Relief {
     let indices: MTLBuffer
     let indexCount: Int
     private var photo: (index: Int, data: MTLBuffer)?
+
+    // Read-only data for one area of the current movie. Leave frame-specific
+    // buffers and high-resolution stills on their original Relief.
+    struct AreaSnapshot {
+        let survey: Survey
+        let field: MTLBuffer
+        let indices: MTLBuffer
+        let indexCount: Int
+
+        var bufferBytes: Int {
+            max(field.allocatedSize, field.length) + max(indices.allocatedSize, indices.length)
+        }
+    }
+
+    var areaSnapshot: AreaSnapshot {
+        AreaSnapshot(survey: survey, field: field, indices: indices, indexCount: indexCount)
+    }
+
+    init(restoring snapshot: AreaSnapshot, engine: SurfaceEngine) {
+        survey = snapshot.survey
+        field = snapshot.field
+        indices = snapshot.indices
+        indexCount = snapshot.indexCount
+        self.engine = engine
+    }
+
     // Replaced on the main actor between draw calls. One pause, one still.
     var detail: FrameTexture?
 

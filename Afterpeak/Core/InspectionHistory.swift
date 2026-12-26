@@ -6,8 +6,8 @@ struct Inspection: Equatable, Sendable {
     let camera: Camera
 }
 
-/// Keep lightweight locations in history. Rebuild the selected mesh on demand.
-/// A sequence of undos never retains other movies or old GPU buffers.
+/// History holds lightweight locations. Session separately bounds the
+/// geometry for recent areas, keeping memory independent of undo depth.
 struct History<Element: Sendable>: Sendable {
     private var earlier = [Element]()
     private var later = [Element]()
