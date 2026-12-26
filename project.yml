@@ -57,6 +57,7 @@ targets:
       - Afterpeak/App/StudioEvents.swift
       - Afterpeak/App/MotionClock.swift
       - Afterpeak/Render
+      - Afterpeak/Views/Stage.swift
       - Afterpeak/Views/Style.swift
       - path: Afterpeak/Resources
         buildPhase: resources
