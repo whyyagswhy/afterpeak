@@ -1,0 +1,80 @@
+name: Afterpeak
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: 1.0
+    CURRENT_PROJECT_VERSION: 1
+    GENERATE_INFOPLIST_FILE: YES
+    SWIFT_EMIT_LOC_STRINGS: NO
+    OTHER_LDFLAGS: "$(inherited) -framework AppIntents"
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited)"
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+targets:
+  Afterpeak:
+    type: application
+    platform: macOS
+    sources:
+      - path: Afterpeak
+        excludes: ["Resources", "Info.plist"]
+      - path: Afterpeak/Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: studio.afterpeak.mac
+        INFOPLIST_FILE: Afterpeak/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        COMBINE_HIDPI_IMAGES: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+      configs:
+        Release:
+          # Keep local object paths in the separate dSYM, out of the distributed app.
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+          DEPLOYMENT_POSTPROCESSING: YES
+          STRIP_INSTALLED_PRODUCT: YES
+          STRIP_STYLE: debugging
+  AfterpeakTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Afterpeak/Core
+      - Afterpeak/Media
+      - Afterpeak/App/Session.swift
+      - Afterpeak/App/Files.swift
+      - Afterpeak/App/StudioEvents.swift
+      - Afterpeak/App/MotionClock.swift
+      - Afterpeak/Render
+      - Afterpeak/Views/Style.swift
+      - path: Afterpeak/Resources
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: studio.afterpeak.tests
+        ENABLE_HARDENED_RUNTIME: NO
+schemes:
+  Afterpeak:
+    build:
+      targets:
+        Afterpeak: [run, profile, archive, analyze]
+        AfterpeakTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets: [AfterpeakTests]
+    archive:
+      config: Release

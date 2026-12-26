@@ -1,0 +1,154 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// A true height field. One vertex per measured sample, with an outer skirt.
+// Each change time is stored in the immutable first column of the sample buffer.
+struct Plate {
+    float4 extent;    // cells x, cells y, world width, world height
+    float4 rotation;  // cos yaw, sin yaw, cos pitch, sin pitch
+    float4 lens;      // target width, height, scale, vertical centre
+    float4 surface;   // max height, amount raised, time tint, playhead level
+    float4 paper;     // background RGB in sRGB, appearance
+    float4 origin;    // rectangle in the full-resolution paused movie frame
+};
+struct Varying {
+    float4 position [[position]];
+    float3 world;
+    float3 photo;
+    float height;
+    float changed;
+    float shade;
+    float2 uv;
+    float skirt;
+    float2 gradient;
+};
+float3 ramp(float t) {
+    const float3 water = float3(0.066, 0.291, 0.308);
+    const float3 green = float3(0.12, 0.527, 0.468);
+    const float3 leaf = float3(0.534, 0.691, 0.412);
+    const float3 gold = float3(0.993, 0.782, 0.263);
+    const float3 rust = float3(0.962, 0.364, 0.133);
+    const float3 fire = float3(0.84, 0.178, 0.069);
+    t = saturate(t) * 5;
+    if (t < 1) return mix(water, green, t);
+    if (t < 2) return mix(green, leaf, t-1);
+    if (t < 3) return mix(leaf, gold, t-2);
+    if (t < 4) return mix(gold, rust, t-3);
+    return mix(rust, fire, t-4);
+}
+
+vertex Varying lift(uint index [[vertex_id]], constant Plate& a [[buffer(0)]],
+                     device const float4 *samples [[buffer(1)]],
+                     device const uchar4 *movie [[buffer(2)]]) {
+    int w = int(a.extent.x);
+    int h = int(a.extent.y);
+    int x = int(index) % (w+2) - 1;
+    int y = int(index) / (w+2) - 1;
+    bool edge = (x < 0 || x >= w || y < 0 || y >= h);
+    int i = clamp(y, 0, h-1) * w + clamp(x, 0, w-1);
+    float2 uv = clamp((float2(x,y)+0.5)/a.extent.xy,0.0,1.0);
+    float2 coords = (uv-0.5)*a.extent.zw;
+    float4 data = samples[i];
+    float t = data.x;
+    // The silhouette stays measurable while a section travels through it.
+    float shown = t;
+    float z = edge ? -0.013*a.surface.y : a.surface.x*shown;
+    float u = dot(coords,a.rotation.xy);
+    float v = dot(coords,float2(-a.rotation.y,a.rotation.x));
+    float up = v*a.rotation.z - z*a.rotation.w;
+    float depth = v*a.rotation.w + z*a.rotation.z;
+    float2 point = float2(u,up)*a.lens.z+float2(0.5*a.lens.x,a.lens.w);
+    Varying o;
+    o.position = float4(2*point.x/a.lens.x-1,1-2*point.y/a.lens.y,0.65-0.52*depth,1);
+    o.world = float3(coords,z);
+    o.photo = float3(movie[i].zyx)/255.0;
+    o.height = edge ? 0 : shown;
+    // A real early change must remain colored even if a much later
+    // event would compress its normalized height almost to zero.
+    o.changed = float(t > 0.0);
+    o.shade = data.y;
+    o.gradient = data.zw;
+    o.uv = uv;
+    o.skirt = float(edge);
+    return o;
+}
+
+float grain(float2 coord) {
+    return fract(52.982 * fract(dot(coord, float2(0.06711056,0.00583715)))) - 0.5;
+}
+fragment float4 printPlate(Varying v [[stage_in]], constant Plate& a [[buffer(0)]],
+                           texture2d<float> still [[texture(0)]]) {
+    // The flat source needs no contour, lighting, paper or grain.
+    float3 photo = v.photo;
+    if (a.surface.z < 1.0 && still.get_width() > 1) {
+        constexpr sampler sampleStill(coord::normalized, address::clamp_to_edge, filter::linear);
+        photo = still.sample(sampleStill, a.origin.xy + v.uv*a.origin.zw).rgb;
+    }
+    if (a.surface.z == 0.0) return float4(photo, 1);
+    float3 dx = dfdx(v.world);
+    float3 dy = dfdy(v.world);
+    float3 N = normalize(cross(dx,dy));
+    if (N.z < 0) N = -N;
+    float3 softened = normalize(float3(-v.gradient*a.surface.x,1));
+    N = normalize(mix(softened,N,0.14));
+    bool dark = a.paper.w > 0.5;
+    float slab = smoothstep(0.001,0.012,v.changed);
+    float gray = dot(v.photo,float3(0.213,0.715,0.072));
+    float3 stock = dark ? float3(0.162,0.185,0.190) + 0.14*gray : float3(0.704,0.693,0.658)+0.233*gray;
+    float3 base = mix(stock, v.photo, dark ? 0.10 : 0.12);
+    float z = v.skirt > 0 && a.surface.x > 0.0001 ? saturate(v.world.z / a.surface.x) : v.height;
+    float3 color = ramp(z);
+    float3 light = normalize(float3(-0.52,-0.62,0.70));
+    float diffuse = dot(N,light);
+    float lit = clamp(0.79 + 0.37*diffuse, 0.51, 1.13);
+    float contour = z * 14;
+    float rate = max(fwidth(contour),0.0005);
+    float dist = abs(fract(contour+0.5)-0.5);
+    float line = (1-smoothstep(0.0, 1.05*rate, dist)) * smoothstep(0.001,0.02,rate) * (1-smoothstep(0.4,1.5,rate));
+    color *= 0.986 + 0.038*fract(contour);
+    color *= 1.0-0.37*line;
+    float now = a.surface.w;
+    // Above the playhead the paper keeps a hint of its final color. The
+    // narrow highlight follows the actual isochrone in screen-space pixels.
+    float future = smoothstep(0.0,clamp(fwidth(z),0.00001,0.006),z-now);
+    float3 chalk = dark ? float3(0.59,0.66,0.66) : float3(0.87,0.84,0.75);
+    color = mix(color, chalk, 0.72*future);
+    float3 mapped = mix(base,color,slab);
+    float ao = 1.0 - v.shade*0.32*a.surface.y;
+    float flank = smoothstep(0.001,0.06,v.skirt);
+    // The cut face exposes the same strata as the hills above it.
+    lit = mix(lit,0.71 + 0.08*z,flank);
+    mapped *= mix(1.0,lit,a.surface.y) * ao;
+    float slope = fwidth(z);
+    float pixels = abs(z - now)/max(slope,0.0001);
+    float cut = (1-smoothstep(0.45,1.8,pixels))*smoothstep(0.0001,0.001,slope);
+    if (now > 0.001 && now < 0.999) {
+        float offset = abs((z-now)/max(slope,0.0001)+1.9);
+        mapped *= 1.0 - (1-smoothstep(0.,1.25,offset))*0.43*slab;
+        mapped = mix(mapped,float3(1.0,0.996,0.93),cut*slab);
+    }
+    // Only the stock below the zero line gets a neutral edge.
+    float board = 1.0 - smoothstep(-0.002,0.0,v.world.z);
+    mapped = mix(mapped,stock * (dark ? 0.73 : 0.77),board*flank);
+    float3 output = mix(photo,mapped,a.surface.z);
+    output += grain(v.position.xy)*0.020*a.surface.z;
+    return float4(output, 1);
+}
+
+struct Back { float4 pos [[position]]; float2 coord; };
+vertex Back backdrop(uint id [[vertex_id]]) {
+    float2 p = float2((id<<1)&2,id&2);
+    return {float4(2*p-1,0.999,1),float2(p.x,1-p.y)};
+}
+fragment float4 paperShadow(Back in [[stage_in]],constant Plate& a [[buffer(0)]]) {
+    float2 p = in.coord * a.lens.xy;
+    float2 at = (p-float2(a.lens.x*0.5, a.lens.w))/a.lens.z;
+    at -= float2(0.004,0.030)*a.surface.y;
+    at.y /= a.rotation.z;
+    float2 xy = float2(dot(at,float2(a.rotation.x,-a.rotation.y)),dot(at,a.rotation.yx));
+    float2 q = abs(xy)-a.extent.zw*0.5;
+    float edge = length(max(q,float2(0)))+min(max(q.x,q.y),0.0);
+    float shadow = exp(-max(0.,edge)*42.) * (a.paper.w>0.5?0.48:0.12);
+    float3 rgb = a.paper.xyz*(1-shadow*(0.48+0.52*a.surface.y));
+    return float4(rgb,1);
+}

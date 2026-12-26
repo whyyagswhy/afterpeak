@@ -1,0 +1,142 @@
+import XCTest
+import Foundation
+
+final class SurveyTests: XCTestCase {
+    private func film(_ levels: [UInt32], times: [Double]? = nil) -> Movie {
+        let grid = Grid(width: 2, height: 2)
+        return Movie(name: "Unit", isSample: false, original: grid, grid: grid,
+                     frames: levels.map { [$0, 84, 84, 84] },
+                     times: times ?? levels.indices.map { Double($0) / 30 },
+                     duration: times?.last ?? Double(levels.count) / 30)
+    }
+
+    func testSlowFadeAndStrictBoundary() throws {
+        let s = try Survey.measure(film([0, 8, 16, 24, 32, 40]), sensitivity: .balanced)
+        XCTAssertEqual(s.arrival, [2,0,0,0])
+        XCTAssertEqual(s.histogram, [0,0,1,0,0,0])
+        XCTAssertEqual(s.changed, 1)
+        XCTAssertEqual(s.peak, 0)
+    }
+
+    func testFinalReturnAndVariableTime() throws {
+        let s = try Survey.measure(film([20, 200, 20, 20], times: [0,0.025,0.157,0.17]), sensitivity: .balanced)
+        XCTAssertEqual(s.latest, 0.157, accuracy: 0.0001)
+        XCTAssertEqual(s.movie.frame(at: 0.155), 1)
+        XCTAssertEqual(s.movie.frame(at: 0.157), 2)
+        XCTAssertEqual(s.movie.frame(at: 20), 3)
+        XCTAssertEqual(s.movie.frame(at: -2), 0)
+        XCTAssertEqual(s.height(0), 1)
+    }
+
+    func testAllChannelsAndAlpha() throws {
+        for shift in [0, 8, 16] {
+            let s = try Survey.measure(film([25 << shift, 0]), sensitivity: .balanced)
+            XCTAssertEqual(s.peakFrame, 1)
+        }
+        XCTAssertEqual(try Survey.measure(film([255 << 24,0]), sensitivity: .high).changed, 0)
+    }
+
+    func testSharingExactHoldsPreservesTimingsAndSmallChanges() throws {
+        let g = Grid(width: 40, height: 30)
+        var buffer: [[UInt32]] = []
+        for level: UInt32 in [0, 0, 0, 0, 1, 255, 255] {
+            Reader.append([UInt32](repeating: level, count: g.count), to: &buffer)
+        }
+        XCTAssertEqual(buffer.count, 7)
+        buffer[0].withUnsafeBufferPointer { a in
+            buffer[3].withUnsafeBufferPointer { b in XCTAssertEqual(a.baseAddress, b.baseAddress) }
+            buffer[4].withUnsafeBufferPointer { c in XCTAssertNotEqual(a.baseAddress, c.baseAddress) }
+        }
+        let movie = Movie(name: "Holds", isSample: false, original: g, grid: g, frames: buffer,
+                          times: [0, 0.1, 1.1, 2.7, 2.9, 3.4, 3.7], duration: 4)
+        let survey = try Survey.measure(movie, sensitivity: .balanced)
+        XCTAssertEqual(survey.changed, g.count)
+        XCTAssertEqual(survey.peakFrame, 5)
+        XCTAssertEqual(survey.latest, 3.4)
+        XCTAssertEqual(survey.histogram, [0, 0, 0, 0, 0, g.count, 0])
+    }
+
+    func testUnchangedAndTolerance() throws {
+        let flat = try Survey.measure(film([255,255]), sensitivity: .high)
+        XCTAssertEqual(flat.latest, 0)
+        XCTAssertEqual(flat.height(1), 0)
+        XCTAssertEqual(flat.changed, 0)
+        XCTAssertEqual(try Survey.measure(film([0,12]), sensitivity: .high).changed, 1)
+        XCTAssertEqual(try Survey.measure(film([0,12]), sensitivity: .balanced).changed, 0)
+        XCTAssertEqual(try Survey.measure(film([0,44]), sensitivity: .low).changed, 0)
+    }
+
+    func testSpokenReadingDistinguishesStaticPointAndStaticMovie() throws {
+        let still = try Survey.measure(film([40, 40]), sensitivity: .balanced)
+        XCTAssertEqual(still.spokenReading(at: 1), "Still. No change at this sensitivity.")
+        let partial = try Survey.measure(film([0, 200], times: [0, 0.4]), sensitivity: .balanced)
+        XCTAssertEqual(partial.spokenReading(at: 1), "Last change 400 milliseconds. Still at the pin.")
+        XCTAssertEqual(partial.spokenReading(at: 0), "Last change 400 milliseconds. Selected 400 milliseconds.")
+    }
+
+    func testSingleFrameRejected() {
+        XCTAssertThrowsError(try Survey.measure(film([0]), sensitivity: .high))
+    }
+
+    func testTransforms() {
+        let source = Grid(width: 3, height: 2)
+        let turn = Orientation(CGAffineTransform(rotationAngle: .pi / 2))
+        XCTAssertEqual(turn.display(source), Grid(width: 2, height: 3))
+        XCTAssertEqual(turn.rotate([1,2,3,4,5,6], from: source), [4,1,5,2,6,3])
+        let flip = Orientation(CGAffineTransform(scaleX: -1, y: 1))
+        XCTAssertEqual(flip.rotate([1,2,3,4,5,6], from: source), [3,2,1,6,5,4])
+    }
+
+    func testBounds() throws {
+        XCTAssertThrowsError(try Reader.dimensions(width: Int.max, height: 3))
+        XCTAssertThrowsError(try Reader.dimensions(width: 4096, height: 4096))
+        let g = try Reader.dimensions(width: 3840, height: 2160)
+        XCTAssertLessThanOrEqual(g.scaled(toPixelCount: Reader.byteBudget/4/1801).count * 4 * 1801, Reader.byteBudget)
+        XCTAssertThrowsError(try Reader.dimensions(width: 0, height: 3))
+    }
+
+    func testNoNetworkOrMissingURL() async {
+        for (url, expected) in [(URL(string: "https://example.invalid/a.mp4")!, FilmError.notLocal),
+                                (URL(fileURLWithPath: "/not-a-real-afterpeak-file.mp4"), FilmError.unreadable)] {
+            do { _ = try await Reader.read(url); XCTFail("Accepted unavailable movie") }
+            catch { XCTAssertEqual(error as? FilmError, expected) }
+        }
+    }
+
+    func testCancelledRealDecodeCanBeOpenedAgain() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Bloom", withExtension: "mp4"))
+        let attempt = Task.detached {
+            try await Reader.read(url) { fraction in
+                if fraction > 0.20 {
+                    withUnsafeCurrentTask { task in
+                        guard let task else { return }
+                        task.cancel()
+                    }
+                }
+            }
+        }
+        do {
+            _ = try await attempt.value
+            XCTFail("The cancelled read returned a movie")
+        } catch is CancellationError {
+            XCTAssertTrue(attempt.isCancelled)
+        }
+        let movie = try await Reader.read(url)
+        XCTAssertEqual(movie.frames.count, 120)
+        XCTAssertEqual(movie.times.count, movie.frames.count)
+        XCTAssertEqual(movie.times.first, 0)
+    }
+
+    func testRealSample() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Bloom", withExtension: "mp4"))
+        let m = try await Reader.read(url, sample: true)
+        XCTAssertEqual(m.frames.count, 120)
+        XCTAssertEqual(m.original, Grid(width: 960, height: 600))
+        let s = try Survey.measure(m, sensitivity: .balanced)
+        XCTAssertTrue((85...103).contains(s.peakFrame))
+        XCTAssertGreaterThan(s.changed, 20_000)
+        XCTAssertEqual(s.changed, s.histogram.reduce(0,+))
+        XCTAssertEqual(s.time(s.peak), s.latest)
+        XCTAssertEqual(m.image(at: m.end)?.width, m.grid.width)
+    }
+}

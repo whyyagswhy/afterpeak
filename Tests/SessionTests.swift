@@ -1,0 +1,323 @@
+import AppKit
+import UniformTypeIdentifiers
+import XCTest
+
+final class SessionTests: XCTestCase {
+    @MainActor
+    private func waitForMovie(_ session: Session) async throws -> Relief {
+        let limit = Date().addingTimeInterval(14)
+        while (session.loading != nil || session.reframing) && Date() < limit {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertNil(session.loading)
+        XCTAssertNil(session.error)
+        return try XCTUnwrap(session.scene)
+    }
+
+    private func source() throws -> URL {
+        try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Bloom", withExtension: "mp4"))
+    }
+
+    @MainActor
+    func testWorkspaceNotificationsInIsolation() async throws {
+        let session = Session()
+        let center = NotificationCenter()
+        var wakes = 0
+        let events = StudioEvents(session: session, center: center) { wakes += 1 }
+        defer { withExtendedLifetime(events) {}; session.clear() }
+        session.sample()
+        XCTAssertTrue(session.loadingName?.contains("Bloom") == true)
+        let scene = try await waitForMovie(session)
+        XCTAssertNil(session.loadingName)
+        session.togglePlay()
+        XCTAssertTrue(session.playing)
+        center.post(name: NSWorkspace.willSleepNotification, object: nil)
+        let atSleep = session.frame
+        XCTAssertFalse(session.playing)
+        XCTAssertEqual(session.camera, .home)
+        try await Task.sleep(for: .milliseconds(100))
+        center.post(name: NSWorkspace.didWakeNotification, object: nil)
+        XCTAssertEqual(wakes, 1)
+        XCTAssertTrue(session.scene === scene)
+        XCTAssertEqual(session.frame, atSleep)
+        XCTAssertFalse(session.playing)
+        session.setMode(.movie)
+        session.preferReducedMotion = true
+        center.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        XCTAssertEqual(session.camera, .movie)
+        session.setMode(.relief)
+        XCTAssertEqual(session.camera, .home)
+        session.coast(12)
+        try await Task.sleep(for: .milliseconds(80))
+        XCTAssertEqual(session.camera, .home)
+    }
+
+    @MainActor
+    func testDropFromFileURLAndCancelLateProvider() async throws {
+        let session = Session()
+        defer { session.clear() }
+        let url = try source()
+        let provider = NSItemProvider(object: url as NSURL)
+        XCTAssertTrue(session.drop([provider]))
+        let scene = try await waitForMovie(session)
+        XCTAssertFalse(scene.survey.movie.isSample)
+        XCTAssertEqual(scene.survey.movie.name, "Bloom")
+        XCTAssertEqual(session.sourceDirectory?.standardizedFileURL, url.deletingLastPathComponent().standardizedFileURL)
+        let slow = NSItemProvider()
+        slow.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.15) {
+                completion(url.dataRepresentation, nil)
+            }
+            return nil
+        }
+        XCTAssertTrue(session.drop([slow]))
+        XCTAssertNotNil(session.loading)
+        session.clear()
+        try await Task.sleep(for: .milliseconds(320))
+        XCTAssertNil(session.scene)
+        XCTAssertNil(session.loading)
+        XCTAssertNil(session.error)
+    }
+
+    @MainActor
+    func testBadOpenPreservesPreviousAndExportHasRecovery() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.sample()
+        let old = try await waitForMovie(session)
+        let url = try source()
+        session.openMovies([url,url])
+        XCTAssertEqual(session.error, .movie(FilmError.multiple.localizedDescription))
+        XCTAssertTrue(session.scene === old)
+        XCTAssertFalse(session.canInspect)
+        session.cancel()
+        XCTAssertTrue(session.canInspect)
+        session.reportExportFailure()
+        XCTAssertEqual(session.error?.heading, "Couldn’t save the plate")
+        XCTAssertTrue(session.scene === old)
+        session.cancel()
+        let provider = NSItemProvider(object: url as NSURL)
+        XCTAssertTrue(session.drop([provider, provider]))
+        XCTAssertEqual(session.error?.message, FilmError.multiple.localizedDescription)
+        session.cancel()
+        session.guide = true
+        XCTAssertFalse(session.drop([provider]))
+        XCTAssertNil(session.loading)
+    }
+
+    @MainActor
+    func testNewFileReplacesGuideAndExposesErrors() async throws {
+        let session = Session()
+        defer { session.clear() }
+        let url = try source()
+        session.guide = true
+        session.openMovies([url])
+        XCTAssertFalse(session.guide)
+        let previous = try await waitForMovie(session)
+        XCTAssertTrue(session.canInspect)
+        session.guide = true
+        session.openMovies([url, url])
+        XCTAssertFalse(session.guide)
+        XCTAssertEqual(session.error, .movie(FilmError.multiple.localizedDescription))
+        session.cancel()
+        XCTAssertTrue(session.canInspect)
+        XCTAssertTrue(session.scene === previous)
+    }
+
+    @MainActor
+    func testNewestReadWinsAndTransportIsBounded() async throws {
+        let session = Session()
+        defer { session.clear() }
+        let url = try source()
+        session.sample()
+        session.open(url)
+        session.sample()
+        let scene = try await waitForMovie(session)
+        let movie = scene.survey.movie
+        XCTAssertTrue(movie.isSample)
+        XCTAssertNil(session.sourceDirectory)
+        session.seek(-300)
+        XCTAssertEqual(session.frame, 0)
+        session.seek(40_000)
+        XCTAssertEqual(session.frame, movie.end)
+        session.peak()
+        XCTAssertEqual(session.frame, scene.survey.peakFrame)
+        let old = session.pin
+        session.nudge(1,0)
+        XCTAssertNotEqual(session.pin, old)
+        session.undoInspection()
+        XCTAssertEqual(session.pin, old)
+        session.redoInspection()
+        XCTAssertEqual(session.pin, old + 1)
+        session.changeSensitivity(.high)
+        let updated = try await waitForMovie(session)
+        XCTAssertEqual(updated.survey.sensitivity, .high)
+        XCTAssertTrue(updated.engine === scene.engine)
+        XCTAssertFalse(session.history.canUndo)
+        XCTAssertNil(session.sourceDirectory)
+    }
+
+    @MainActor
+    func testRealMetalExportForAllViews() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        let scene = try await waitForMovie(session)
+        var plates = [Data]()
+        for (index, mode) in Projection.allCases.enumerated() {
+            session.setMode(mode)
+            let png = try PrintPlate.png(scene: scene, camera: session.camera, pin: session.pin,
+                                         frame: session.frame, level: session.level, dark: index == 1)
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: png))
+            XCTAssertEqual(bitmap.pixelsWide, 2400)
+            XCTAssertEqual(bitmap.pixelsHigh, 1680)
+            XCTAssertNotEqual(bitmap.colorAt(x: 1200, y: 800), bitmap.colorAt(x: 30, y: 800))
+            XCTAssertFalse(plates.contains(png))
+            plates.append(png)
+        }
+    }
+
+    @MainActor
+    func testAreaAndPinUndoRetainTimelineAndSelection() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        let whole = try await waitForMovie(session)
+        session.setMode(.flat)
+        session.seek(24)
+        let originalPin = session.pin
+        session.toggleArea()
+        let cropped = try await waitForMovie(session)
+        XCTAssertTrue(cropped.survey.focused)
+        XCTAssertEqual(session.mode, .relief)
+        XCTAssertEqual(session.undoLabel, "Undo Area")
+        session.seek(10)
+        let a = session.pin
+        session.select(a == 0 ? 1 : 0)
+        session.undoInspection()
+        XCTAssertEqual(session.frame, 10)
+        XCTAssertEqual(session.pin, a)
+        session.undoInspection()
+        let back = try await waitForMovie(session)
+        XCTAssertFalse(back.survey.focused)
+        XCTAssertEqual(session.frame, 24)
+        XCTAssertEqual(session.mode, .flat)
+        XCTAssertEqual(session.pin, originalPin)
+        XCTAssertEqual(back.survey.arrival, whole.survey.arrival)
+        XCTAssertEqual(session.redoLabel, "Redo Area")
+        session.redoInspection()
+        let next = try await waitForMovie(session)
+        XCTAssertEqual(session.frame, 10)
+        XCTAssertEqual(next.survey.area, cropped.survey.area)
+        session.changeSensitivity(.low)
+        XCTAssertNil(session.loading, "Do not replace the study with a loading flash")
+        XCTAssertTrue(session.reframing)
+        let changed = try await waitForMovie(session)
+        XCTAssertEqual(changed.survey.area, cropped.survey.area)
+        XCTAssertFalse(session.history.canUndo)
+        session.toggleArea()
+        let restored = try await waitForMovie(session)
+        XCTAssertFalse(restored.survey.focused)
+        XCTAssertEqual(restored.survey.sensitivity, .low)
+    }
+
+    @MainActor
+    func testSharpFrameFollowsExactTimeAndOrientation() async throws {
+        let session = Session()
+        defer { session.clear() }
+        session.preferReducedMotion = true
+        session.sample()
+        let scene = try await waitForMovie(session)
+        let movie = scene.survey.movie
+        session.setMode(.movie)
+        session.seek(78)
+        let old = session.stillKey
+        session.seek(81)
+        await session.sharpen(old)
+        XCTAssertNil(scene.detail)
+        await session.sharpen(session.stillKey)
+        let photo = try XCTUnwrap(scene.detail)
+        XCTAssertEqual(photo.index,81)
+        XCTAssertEqual(photo.image.colorSpace?.name, CGColorSpace.sRGB)
+        XCTAssertEqual(photo.image.width, photo.texture.width)
+        XCTAssertEqual(photo.texture.width,movie.original.width)
+        XCTAssertEqual(photo.texture.height,movie.original.height)
+        let g = Geometry(grid:movie.grid, size:.init(width:620,height:395), camera:.movie)
+        let image = try scene.engine.printImage(scene:scene,geometry:g,frame:81,level:1,dark:true)
+        let bytes = try XCTUnwrap(image.dataProvider?.data)
+        let ptr = try XCTUnwrap(CFDataGetBytePtr(bytes))
+        var sum = 0
+        var n = 0
+        for y in stride(from:10,to:movie.grid.height-10,by:19) {
+            for x in stride(from:10,to:movie.grid.width-10,by:17) {
+                let i = movie.grid.index(x,y)
+                let point = g.project(movie.grid.center(i),height:0)
+                let offset = Int(point.y*2)*image.bytesPerRow + Int(point.x*2)*4
+                let color = movie.frames[81][i]
+                for k in 0..<3 {
+                    sum += abs(Int(ptr[offset + k]) - Int((color >> (8*k)) & 255))
+                    n += 1
+                }
+            }
+        }
+        XCTAssertLessThan(Double(sum) / Double(n), 10, "Paused detail should match decoded BGRA orientation")
+        session.togglePlay()
+        XCTAssertNil(session.stillKey)
+    }
+
+    func testAChangedFileCannotSupplyAnotherStill() async throws {
+        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
+        try FileManager.default.copyItem(at:source(), to:temporary)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let result = try await Reader.read(temporary)
+        let reference = try XCTUnwrap(result.reference)
+        let initial = await reference.still(at:result.end)
+        XCTAssertNotNil(initial)
+        // Replace only our own temporary test file.
+        try Data("Changed file".utf8).write(to:temporary,options:.atomic)
+        let stale = await reference.still(at:result.end)
+        XCTAssertNil(stale)
+    }
+
+    @MainActor
+    func testUndoAndSupersededLoadsReleaseTheOldStudy() async throws {
+        let session = Session()
+        session.preferReducedMotion = true
+        session.sample()
+        final class Lifetime {
+            weak var study: Relief?
+            init(_ study: Relief) { self.study = study }
+        }
+        let first = Lifetime(try await waitForMovie(session))
+        XCTAssertNotNil(first.study)
+        session.nudge(2, 0)
+        session.toggleArea()
+        let region = Lifetime(try await waitForMovie(session))
+        XCTAssertNotNil(region.study)
+        XCTAssertTrue(session.history.canUndo)
+        XCTAssertNil(first.study)
+        session.undoInspection()
+        let restored = Lifetime(try await waitForMovie(session))
+        XCTAssertNotNil(restored.study)
+        XCTAssertNil(region.study)
+        session.togglePlay()
+        session.toggleArea()
+        session.clear()
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertNil(restored.study)
+        XCTAssertNil(session.scene)
+        XCTAssertFalse(session.history.canUndo)
+        XCTAssertFalse(session.history.canRedo)
+        XCTAssertFalse(session.playing)
+    }
+
+    func testRejectRemoteFileHostBeforeDecode() async throws {
+        let url = try XCTUnwrap(URL(string: "file://example.invalid/fake.mp4"))
+        do {
+            _ = try await Reader.read(url)
+            XCTFail("A nonlocal URL reached the reader")
+        } catch let error as FilmError { XCTAssertEqual(error,.notLocal) }
+    }
+}
