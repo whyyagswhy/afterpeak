@@ -192,6 +192,18 @@ final class Relief {
         self.survey = survey
     }
 
+    /// A print owns its mutable color cache and snapshots the current detail.
+    /// Mesh buffers and loaded textures are read-only after construction.
+    init(exporting scene: Relief, frame: Int) {
+        survey = scene.survey
+        engine = scene.engine
+        field = scene.field
+        indices = scene.indices
+        indexCount = scene.indexCount
+        photo = scene.photo?.index == frame ? scene.photo : nil
+        detail = scene.detail?.index == frame ? scene.detail : nil
+    }
+
     func colors(at frame: Int, device: MTLDevice) throws -> MTLBuffer {
         if let photo, photo.index == frame { return photo.data }
         let framePixels = survey.area.values(survey.movie.frames[frame], in: survey.movie.grid)

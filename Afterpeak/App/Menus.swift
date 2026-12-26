@@ -13,7 +13,7 @@ final class Menus: NSObject, NSMenuItemValidation {
     private var lastState: Validation?
 
     private struct Validation: Equatable {
-        let inspect, canOpen, scene, canClear, canSave, canUndo, canRedo: Bool
+        let inspect, canOpen, scene, canClear, canExport, canSave, canUndo, canRedo: Bool
         let playing, canStepBack, canStepForward, canJump, reduced: Bool
         let projection: Projection
         let level: Sensitivity
@@ -28,7 +28,7 @@ final class Menus: NSObject, NSMenuItemValidation {
         let state = Validation(
             inspect: m.canInspect, canOpen: !m.guide && m.window?.attachedSheet == nil,
             scene: m.scene != nil, canClear: m.scene != nil || m.loading != nil || m.error != nil,
-            canSave: m.sourceDirectory != nil, canUndo: m.history.canUndo, canRedo: m.history.canRedo,
+            canExport: m.canExport, canSave: m.sourceDirectory != nil, canUndo: m.history.canUndo, canRedo: m.history.canRedo,
             playing: m.playing, canStepBack: m.frame > 0, canStepForward: m.frame < (m.movie?.end ?? 0),
             canJump: m.canJumpToPin, reduced: m.reduceMotion, projection: m.mode, level: m.sensitivity, appearance: m.appearanceName,
             undoLabel: m.undoLabel, redoLabel: m.redoLabel, areaLabel: m.areaTitle)
@@ -91,9 +91,9 @@ final class Menus: NSObject, NSMenuItemValidation {
         item(file, "Open Sample", "o", [.command, .shift], check: any, m.sample)
         item(file, "Clear View", "k", check: { any($0) && (m.scene != nil || m.error != nil || m.loading != nil) }, m.clear)
         file.addItem(.separator())
-        item(file, "Export Plate…", "e", .command, m.exportPlate)
+        item(file, "Export Plate…", "e", .command, check: { _ in m.canExport }, m.exportPlate)
         item(file, "Export Beside Movie", "e", [.command, .shift], check: { _ in
-            m.canInspect && m.sourceDirectory != nil
+            m.canExport && m.sourceDirectory != nil
         }, m.saveBesideMovie)
         file.addItem(.separator())
         file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
