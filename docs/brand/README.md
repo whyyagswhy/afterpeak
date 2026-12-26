@@ -5,25 +5,27 @@
   <img src="./afterpeak-on-light.svg" width="280" alt="Afterpeak">
 </picture>
 
-Afterpeak is a native macOS app that turns a screen recording into a 3D map of what finished moving last. Click a peak to see the frame. Draw a box to measure just one part of the recording.
+Afterpeak is a Mac app that shows which part of a screen recording changed last. Drop in a movie and it draws a 3D map. In the sample form, the button appears 700 ms after the text. It's the tallest block on the map. Click it to see the frame where the button appeared.
 
-[Download the press kit](https://github.com/whyyagswhy/afterpeak/releases/download/v1.0.0/Afterpeak-Press.zip) · [Live demo recording](../demo.md) · [Source](../../README.md)
+[Download the 1.0.0 press kit](https://github.com/whyyagswhy/afterpeak/releases/download/v1.0.0/Afterpeak-Press.zip) · [Watch the demo](../demo.md) · [Get the source](../../README.md)
 
-![Launch artwork depicting the Bloom sample as a stack of cut-paper contours.](./cover.webp)
+![The Bloom flower built up in layers of colored paper. A pin marks the tallest red petal.](./cover.webp)
 
-## Artwork
+## Logos and artwork
 
-| File | Use |
+| Image | Files |
 | --- | --- |
-| [Wordmark on light](./afterpeak-on-light.svg) · [on dark](./afterpeak-on-dark.svg) | Outlined SVG lettering and the three ridges from the toolbar |
-| [Ridges on light](./ridge-on-light.svg) · [on dark](./ridge-on-dark.svg) | Small spaces |
-| [Emblem](./emblem.webp) · [Mac icon](./mac-icon.webp) | The layered hill with its pin, with and without the Dock tile |
-| [Cover](./cover.webp) | Launch illustration, also included as a full-size PNG and social card in the press kit |
+| Afterpeak logo with outlined lettering | [For light backgrounds](./afterpeak-on-light.svg) · [For dark backgrounds](./afterpeak-on-dark.svg) |
+| Three ridges from the toolbar | [For light backgrounds](./ridge-on-light.svg) · [For dark backgrounds](./ridge-on-dark.svg) |
+| Hill and pin | [Emblem](./emblem.webp) · [Dock icon](./mac-icon.webp) |
+| Bloom illustration | [Wide cover](./cover.webp) · The ZIP includes a full-size PNG and a smaller version for link previews. |
 
-The cover and freestanding hill are AI-generated illustrations inspired by the sample and Dock icon. The icon comes from the [native drawing code](../../script/Icon.swift). The screenshots below show the running app. The export is an image saved by Afterpeak.
+Bloom, the sample movie, inspired the cover. We used AI to illustrate it and the standalone emblem. A [Swift script](../../script/Icon.swift) draws the Dock icon.
 
-## Product images
+## Screenshots
 
-[Light](../images/bloom-light.webp) · [Dark](../images/bloom-dark.webp) · [Map](../images/timing-map.webp) · [Movie](../images/movie.webp) · [Relay](../images/relay.webp) · [Export](../images/relay-export.webp)
+These are captures of the running app. The export preview shows the image Afterpeak saved for Relay.
 
-![The same native app window in dark appearance.](../images/bloom-dark.webp)
+[Bloom in light mode](../images/bloom-light.webp) · [Dark mode](../images/bloom-dark.webp) · [Map](../images/timing-map.webp) · [Movie](../images/movie.webp) · [Relay](../images/relay.webp) · [PNG preview](../images/relay-export.webp)
+
+![Afterpeak in dark mode, with Bloom's tallest petal pinned at 1,600 ms.](../images/bloom-dark.webp)

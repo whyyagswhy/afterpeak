@@ -1,9 +1,9 @@
-## Change
+## What changed?
 
-Describe what someone using Afterpeak will notice.
+What will someone using Afterpeak notice? If this only affects development, explain which part got easier or more reliable.
 
-## Verification
+## How did you check it?
 
-List the tests and the macOS version you used. For a timing or rendering change, include a repeatable input, the baseline, the result and any regressions. For UI changes, show both appearances using the sample movie.
+Include your macOS version and the tests you ran. For a timing or rendering change, tell us how to repeat the test and show the before and after numbers. Include any cases that got slower.
 
-Keep personal recordings and private paths out of the pull request.
+If you changed the interface, show Bloom in light and dark mode. Leave personal recordings and private file paths out of the pull request.

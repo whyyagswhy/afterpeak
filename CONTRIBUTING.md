@@ -1,28 +1,34 @@
 # Working on Afterpeak
 
-Start with the [build guide](./docs/build.md) and [Relay example](./docs/guide.md#measure-the-gap). If the timing looks wrong, try to reproduce it with one of the two supplied movies before posting a report.
+[Build the app](./docs/build.md), then try [Relay](./docs/guide.md#measure-the-gap). At Medium sensitivity, the button appears on frame 43 at 1,400 ms. It's a useful first check when you're working on timing.
 
 ## Report a bug
 
-[Open an issue](https://github.com/whyyagswhy/afterpeak/issues/new/choose). Include the movie dimensions, duration, macOS version, selected area, sensitivity and a short list of steps. Issues are public. A diagram or a synthetic clip is preferable to a recording of a private workspace. Leave credentials, raw logs, personal paths and sensitive security details out of public reports.
+If you can reproduce the problem with Bloom or Relay, [open an issue](https://github.com/whyyagswhy/afterpeak/issues/new/choose) and tell us where to click or which keys to press. Include your macOS version, view, sensitivity and any area you selected. A frame number helps if the problem lasts only a moment.
 
-## Source map
+For a problem that only happens with your own movie, include its dimensions and length. A sketch or a made-up example is fine. Anyone can read a public issue, so please leave out private recordings, personal file paths, credentials, raw logs and sensitive security details.
 
-| Directory | Responsibilities |
+## Where to look in the code
+
+| Folder | What you'll find |
 | --- | --- |
-| [App](./Afterpeak/App/) | Window, keyboard commands, playback, selection history and export lifetime |
-| [Media](./Afterpeak/Media/) | Local file checks, decoding, orientation and frame detail |
-| [Core](./Afterpeak/Core/) | Measurement, geometry, selection and the time scale |
-| [Render](./Afterpeak/Render/) | Metal surfaces, picking and PNG plates |
-| [Views](./Afterpeak/Views/) | SwiftUI controls and the AppKit stage |
-| [Tests](./Tests/) | Scalar references, real movie decoding and interaction tests |
+| [App](./Afterpeak/App/) | Window and menu commands, playback, undo history and what happens if you quit during a save |
+| [Media](./Afterpeak/Media/) | File checks, frame decoding, rotation and the sharper image you see when playback stops |
+| [Core](./Afterpeak/Core/) | How we measure a change, position the pin and lay out the timeline |
+| [Render](./Afterpeak/Render/) | Metal drawing, finding the point under a click and saving PNGs |
+| [Views](./Afterpeak/Views/) | SwiftUI controls and the AppKit view that displays the movie and relief |
+| [Tests](./Tests/) | Reference calculations, decoder tests with real movies and tests for playback and selection |
 
-The app compiles [the Metal source](./Afterpeak/Resources/Surface.txt) at runtime. Normal builds use the committed icon and movie. If you intentionally regenerate assets, `script/make_icon.sh` builds the Dock icon and `script/make_sample.sh` uses FFmpeg with libx264 to encode Bloom. The [XcodeGen specification](./project.yml) and checked-in project should stay in sync when targets change.
+Afterpeak compiles the [Metal shaders](./Afterpeak/Resources/Surface.txt) when it runs. If you change a target, update both [project.yml](./project.yml) and the Xcode project.
 
-## Check a change
+The repo includes the finished icon and sample movie. To redraw the Dock icon, run `script/make_icon.sh`. To remake Bloom, run `script/make_sample.sh` with FFmpeg and libx264 installed. Both scripts replace the corresponding file in `Afterpeak/Resources`.
 
-Run `./script/test.sh` on a Metal-capable Mac. Hosted CI runs `./script/test.sh --core`, then checks the native release build and installer. For UI work try both appearances, reduced motion, the minimum window and keyboard-only navigation. Check the source preview and exported plate for the same frame.
+## Before you open a pull request
 
-For performance work, describe the recorded action and both measurements. Include inputs that got slower. Keep analysis times separate from input-to-screen latency. The [performance notes](./docs/performance.md) show the difference.
+Run `./script/test.sh` on a Mac with Metal. GitHub Actions runs the smaller `--core` suite, builds the Release version and checks the installer.
 
-The public repository contains the source release and supporting media. This release makes no general open-source license grant.
+For a change to the interface, try light and dark mode, Reduce Motion, the smallest window and keyboard navigation. Pause a movie and export a PNG. Check that the frame in the image matches the one you paused on.
+
+For a speed improvement, describe the action you timed and the movie you used. Include the before and after numbers, even for cases that got slower. The [performance notes](./docs/performance.md) explain why a faster calculation can make a much smaller difference on screen.
+
+The source and sample files are public. This release doesn't grant a general open-source license.

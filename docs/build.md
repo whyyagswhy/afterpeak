@@ -1,44 +1,53 @@
 # Build Afterpeak
 
-For daily use, [the source installer](../README.md#install) is the shortest path. The app targets macOS 14 and later on a Metal-capable Mac. Use current Apple Command Line Tools or Xcode. Building the checked-in project needs no downloaded packages, signing team or online account.
+For the latest code, follow the [Terminal instructions](../README.md#install). For version 1.0.0, use the ZIP below.
+
+You'll need a Mac with Metal running macOS 14 or later. Install Apple's current Command Line Tools or Xcode. You can build the app without a developer account or any extra packages.
 
 ## Install version 1.0.0
 
-Download [Afterpeak-1.0.0-source.zip](https://github.com/whyyagswhy/afterpeak/releases/download/v1.0.0/Afterpeak-1.0.0-source.zip) and expand it. In Terminal, type `cd` followed by a space, drag the expanded folder into the window and press Return. Then run the following commands.
+1. Download [Afterpeak-1.0.0-source.zip](https://github.com/whyyagswhy/afterpeak/releases/download/v1.0.0/Afterpeak-1.0.0-source.zip) and double-click it in Finder.
+2. Open Terminal. Type `cd` and a space, drag the folder you just unpacked into Terminal, then press Return.
+3. Run these commands to build and open the app.
 
 ```sh
 ./script/install.sh
 open ~/Applications/Afterpeak.app
 ```
 
-The [installer](../script/install.sh) compiles an optimized build for the current architecture, adds the sample, shaders and icon, then signs and verifies the bundle locally. It needs write access only to the destination and the usual developer tool caches. You can choose another directory, for example `./script/install.sh ./build/Local`.
+The [installer](../script/install.sh) builds for the processor in your Mac. It packs the icon, Bloom and the Metal shaders into `Afterpeak.app`, then signs and checks your copy locally. That signature lets you verify the bundle on your Mac. It doesn't identify a publisher. This release doesn't include a notarized app.
 
-**This is a source distribution.** It does not include an Apple-notarized binary. A local signature verifies the bundle on your machine. It does not establish the identity of a distributor.
+To choose where the app goes, pass a folder to the script. For example, `./script/install.sh ./build/Local` keeps it in the project. The installer writes to that folder and the usual developer tool caches.
 
 ## Update or remove
 
-Quit Afterpeak and move the previous app out of the way. Use a fresh release folder or run `git pull --ff-only` in an unmodified clone of the main branch. Run the installer again. It will stop if it finds a copy at the destination. To uninstall, remove the app you built. Recordings and exported images are separate files.
+Quit Afterpeak and move the old copy out of `~/Applications`. The installer always stops if it finds an app with the same name.
+
+If you used a ZIP, unpack a fresh copy. If you cloned the repository and haven't made local changes, run `git pull --ff-only` on `main`. Run the installer again. Once you've tried the new version, you can discard the old one.
+
+To uninstall, move `Afterpeak.app` to the Trash. Your movies and any PNGs you saved are separate files.
 
 ## Develop with Xcode
 
-Open [Afterpeak.xcodeproj](../Afterpeak.xcodeproj), choose the **Afterpeak** scheme and **My Mac**, then press **⌘R**. The project signs locally. Leave the signing team empty. To use Terminal with full Xcode installed, run these from the repository root.
+Open [Afterpeak.xcodeproj](../Afterpeak.xcodeproj). Choose the **Afterpeak** scheme and **My Mac**, leave the signing team blank and press **⌘R**.
 
-| Command | Result |
+You can also run the following commands in the project folder with full Xcode installed. If your copy of Xcode has a different name or location, set `DEVELOPER_DIR` for that command.
+
+| Command | What it does |
 | --- | --- |
-| `./script/build_and_run.sh` | Build Release and open a new copy. |
-| `./script/build_and_run.sh --build-only` | Build, verify the app and print its path. |
-| `./script/test.sh` | Run the full XCTest suite on a Mac with Metal. |
-| `./script/test.sh --core` | Run the analysis, decoder, area, interaction and timeline tests without needing a Metal device. |
-| `./script/check_install.sh` | Test installation and collision handling in an isolated build directory. |
+| `./script/build_and_run.sh` | Build the Release version and open it in a new process. |
+| `./script/build_and_run.sh --build-only` | Build the app, verify its signature and print its path. |
+| `./script/test.sh` | Run all the tests on a Mac with Metal. |
+| `./script/test.sh --core` | Test the decoder, timing and selections without a Metal device. |
+| `./script/check_install.sh` | Install in a temporary folder and check that a second run leaves the first copy alone. |
 
-The default Xcode release product is `build/Mac/Build/Products/Release/Afterpeak.app`. Set `DEVELOPER_DIR` for one command if your Xcode has a different name or location. The command-line installer and Xcode build use the same Swift sources and resources.
+Xcode and the installer use the same source and resources. The build script puts the Release copy in `build/Mac/Build/Products/Release/Afterpeak.app`.
 
 ## Troubleshooting
 
-**No compiler.** Run `xcode-select --install` and wait for the installation to finish. If the developer tools are old, update them for the installed macOS release.
-
-**Missing Metal device.** The 3D renderer requires Metal. A hosted virtual machine can compile the app and run the core tests without providing a working graphics device.
-
-**Movie cannot be read.** Download it to a local folder first. Check the [duration, frame and size limits](./guide.md#limits-and-privacy). Try a shorter selection in QuickTime Player if needed.
-
-**Unexpected peak.** Check for a clock, pointer, flickering caret or compression noise near the end of the capture. Limit the selection to the area of interest and try Low sensitivity.
+| If you see this | Try this |
+| --- | --- |
+| Terminal can't find the compiler | Run `xcode-select --install` and let it finish. If you already have the tools, check for an update for your version of macOS. |
+| The 3D view won't open in a virtual machine | Run `./script/test.sh --core` there. To see the relief, run the app on a Mac with Metal. |
+| A movie won't open | Download a local copy and check its [length and dimensions](./guide.md#limits-and-privacy). You can trim a long clip in QuickTime Player. |
+| The wrong spot seems to be the peak | Look for a clock, mouse pointer or blinking cursor. Draw a box around the part you care about. Try Low sensitivity if the recording looks grainy. |

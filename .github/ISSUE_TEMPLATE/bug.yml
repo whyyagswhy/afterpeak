@@ -1,34 +1,35 @@
 name: Bug report
-description: Report incorrect timing, a crash or an interaction that went wrong.
+description: Tell us what went wrong and how to see it on another Mac.
 title: "[Bug] "
 body:
   - type: markdown
     attributes:
       value: |
-        This issue will be public. Please use Bloom or Relay if you can.
+        Anyone can read this issue. If you can, use Bloom or Relay to show the problem.
         Leave out personal recordings, file paths, system reports and account details.
   - type: input
     id: environment
     attributes:
-      label: Versions and Mac
-      description: Include your macOS version, Afterpeak version and Apple silicon or Intel.
+      label: Which Mac and software versions are you using?
+      description: Include your macOS and Afterpeak versions and whether your Mac uses Apple silicon or Intel.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: What did you do?
-      description: Give the shortest sequence you can repeat. Include view, sensitivity and selected area if relevant.
+      label: How can we reproduce it?
+      description: Start with the movie you opened. Include the keys you pressed or where you clicked. Mention the view, sensitivity and selected area if they mattered.
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: What did you expect and what did you see?
+      label: What did you expect? What happened instead?
+      description: For timing problems, tell us the frame number or time you saw.
     validations:
       required: true
   - type: input
     id: input
     attributes:
-      label: Movie details
-      description: Optional. Container, frame dimensions, duration and approximate frame rate are useful.
+      label: Which movie did you use?
+      description: Give the sample name or the file type, dimensions, length and frame rate of your own clip.

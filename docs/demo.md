@@ -1,20 +1,22 @@
-# Sixteen seconds with Afterpeak
+# Watch Bloom in Afterpeak
 
-[Download the movie](https://github.com/whyyagswhy/afterpeak/releases/download/v1.0.0/Afterpeak-demo.mp4) · [Captions](./examples/Afterpeak-demo.vtt) · [Install](../README.md#install)
+[Video (MP4)](./examples/Afterpeak-demo.mp4) · [Captions (VTT)](./examples/Afterpeak-demo.vtt) · [Install on Mac](../README.md#install)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="./images/bloom-light.webp">
-  <img src="./images/walkthrough.webp" width="100%" alt="The Bloom recording lifts off its base, turns and flattens into a map. A click selects an earlier frame. Dragging a rectangle changes the last-settled time from 1,600 to 1,250 ms.">
+  <img src="./images/walkthrough.webp" width="100%" alt="Bloom in Afterpeak. The last petal settles at 1,600 ms. A box around the left petals gives an earlier time of 1,250 ms.">
 </picture>
 
-This is a recording of the Mac app running its bundled sample. The full movie and captions are also in [examples](./examples).
+Watch the pin as the flower turns. It stays on the petal that settled last, even when another petal hides it. Switch to Map to see them all at once.
 
-| Seconds | Try it yourself |
+Press **⇧⌘O** to follow along with Bloom. The sample movie lasts two seconds. The silent demo walks you through it in 16 seconds.
+
+| Time in the demo | What to try |
 | --- | --- |
-| 0–4 | Press **3** for Movie, then **1** to raise the relief. Drag to see the far side of the 1,600 ms peak. |
-| 4–6 | Press **2**. Click a green petal. This recording lands on frame 42, at 683 ms. |
-| 6–10 | Press **1**. The pale slopes are still changing. Press **Space** to let the movie finish. |
-| 10–14 | Press **3** and drag a box around the left petals. The area in the demo settles 350 ms earlier than the full flower. Your box may differ. |
-| 14–16 | Press **F** to go back to the whole frame. |
+| 0–4 s | Press **3** for Movie, then **1** for Relief. Drag to see the far side of the 1,600 ms peak. |
+| 4–7 s | Press **2** for Map. Click a green petal on the left. The spot in the demo settled at 683 ms, frame 42. |
+| 7–10 s | Press **1**, then **Space**. Watch the pale petals fill in as they settle. |
+| 10–14 s | Press **3** and draw a box around the petals on the left. This selection settled at 1,250 ms. Your time may vary a little depending on what you include. |
+| 14–16 s | Press **F**. The whole flower took 350 ms longer. |
 
-[Read the guide](./guide.md) · [Try the late button example](./guide.md#measure-the-gap)
+[How to read the map](./guide.md) · [Try the same technique on a button](./guide.md#measure-the-gap)

@@ -1,30 +1,30 @@
 WEBVTT
 
 1
-00:00:00.000 --> 00:00:02.050 line:9% align:center
-1 lifts Bloom. Higher means later.
+00:00:00.000 --> 00:00:02.300 line:9% align:center
+Press 1 to see the flower in 3D.
 
 2
-00:00:02.050 --> 00:00:04.000 line:9% align:center
-Drag to turn the 1,600 ms peak.
+00:00:02.300 --> 00:00:04.300 line:9% align:center
+The tallest petal took 1,600 ms.
 
 3
-00:00:04.000 --> 00:00:06.400 line:9% align:center
-2 opens Map. Click to see frame 42.
+00:00:04.300 --> 00:00:06.700 line:9% align:center
+Press 2 and click a green petal.
 
 4
-00:00:06.400 --> 00:00:09.700 line:9% align:center
-1 shows the 683 ms contour.
-Space resumes playback.
+00:00:06.700 --> 00:00:10.100 line:9% align:center
+Press 1, then Space to play
+from 683 ms.
 
 5
-00:00:09.700 --> 00:00:12.200 line:9% align:center
-3 shows Movie. Drag around the petals.
+00:00:10.100 --> 00:00:12.550 line:9% align:center
+Press 3. Draw a box on the left.
 
 6
-00:00:12.200 --> 00:00:13.950 line:9% align:center
-They settled 350 ms earlier.
+00:00:12.550 --> 00:00:14.500 line:9% align:center
+This part settled 350 ms sooner.
 
 7
-00:00:13.950 --> 00:00:15.960 line:9% align:center
-F restores the full relief.
+00:00:14.500 --> 00:00:16.000 line:9% align:center
+F shows the whole flower.

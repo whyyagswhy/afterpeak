@@ -1,35 +1,61 @@
-# Performance results
+# Where Afterpeak got faster
 
-The export change had the clearest effect on the running app. While a PNG was saving, the median longest interval between window replies dropped from **103.09 ms to 10.12 ms** over 96 saves across eight launches. Completing a 4K Map export still took about 149 ms.
+We tried saving a PNG from Map view while inspecting a 4K recording. The save took about 149 ms in both builds. With the new code, the window could respond again much sooner.
 
-Each pull request below isolates **one** change against [the same baseline](https://github.com/whyyagswhy/afterpeak/commit/769c2c16915d532d3eb3f7804f065d91e43e8c08). The rank weighs time saved on an ordinary interaction, how often it occurs, repeatability and risk. The ratios describe different operations. They cannot be added or treated as an overall speedup.
+For each save we timed the longest pause between replies from the window. Across 96 saves and eight launches, the median pause fell from 103.09 ms to 10.12 ms.
 
-| Rank | Change and measurement | Before | After | Ratio | Win | Risk |
+## How the five changes rank
+
+We tested each change separately against [the same build](https://github.com/whyyagswhy/afterpeak/commit/769c2c16915d532d3eb3f7804f065d91e43e8c08) on one Apple M4 Mac. We weighed the time saved against how often you'd use the feature, whether it helped on other clips and what could go wrong.
+
+| Rank | What we timed | Before | After | Ratio | Win | Risk |
 | ---: | --- | ---: | ---: | ---: | --- | --- |
-| 1 | [#1 Repeat High](https://github.com/whyyagswhy/afterpeak/pull/1) · [focused area](./benchmarks/sensitivity.csv) | 50.744 ms | 1.061 ms | 47.82× | High | Low |
-| 2 | [#3 Export](https://github.com/whyyagswhy/afterpeak/pull/3) · [longest main-queue timer gap](./benchmarks/export.csv) | 148.695 ms | 2.660 ms | 55.90× | High | Medium |
-| 3 | [#4 Undo area](https://github.com/whyyagswhy/afterpeak/pull/4) · [scene installation](./benchmarks/area-return.csv) | 9.118 ms | 0.0374 ms | 243.58× | High | Medium |
-| 4 | [#5 First High](https://github.com/whyyagswhy/afterpeak/pull/5) · [focused area](./benchmarks/first-scan.csv) | 37.111 ms | 11.130 ms | 3.33× | Medium | Medium |
-| 5 | [#2 Held frames](https://github.com/whyyagswhy/afterpeak/pull/2) · [GPU work over 60 frames](./benchmarks/held-frames.csv) | 62.905 ms | 1.946 ms | 32.32× | Medium | Low |
+| 1 | [#1](https://github.com/whyyagswhy/afterpeak/pull/1) · [Returning to High sensitivity in a selected area](./benchmarks/sensitivity.csv) | 50.744 ms | 1.061 ms | 47.82× | High | Low |
+| 2 | [#3](https://github.com/whyyagswhy/afterpeak/pull/3) · [Longest gap in a timer during export](./benchmarks/export.csv) | 148.695 ms | 2.660 ms | 55.90× | High | Medium |
+| 3 | [#4](https://github.com/whyyagswhy/afterpeak/pull/4) · [Restoring a previous area on Undo](./benchmarks/area-return.csv) | 9.118 ms | 0.0374 ms | 243.58× | High | Medium |
+| 4 | [#5](https://github.com/whyyagswhy/afterpeak/pull/5) · [First switch to High in a selected area](./benchmarks/first-scan.csv) | 37.111 ms | 11.130 ms | 3.33× | Medium | Medium |
+| 5 | [#2](https://github.com/whyyagswhy/afterpeak/pull/2) · [GPU time over 60 mostly identical frames](./benchmarks/held-frames.csv) | 62.905 ms | 1.946 ms | 32.32× | Medium | Low |
 
-By ratio, the order is **#4, #3, #1, #2, #5**. By risk, **#1** and **#2** have a small, bounded state change. **#3**, **#4** and **#5** need additional review for write lifetime, GPU buffer lifetime and exact threshold behaviour respectively.
+The times are medians. Each measurement links to a CSV with sample counts and 95th percentiles. If you sort by ratio alone, the order is #4, #3, #1, #2, #5. Each ratio measures a different operation. You can't add them up to get a speedup for the whole app.
 
-## How to read the results
+## What you can see on screen
 
-These are medians from paired local measurements on one Apple M4 Mac. The tables link to CSVs with sample counts and tail times. The app and tests were moved into a clean publication repository after the measurements. The five merged runtime changes match the measured implementation. A later change selects the SwiftUI state property wrapper explicitly so the app also builds with Command Line Tools.
+### Switching sensitivity
 
-**Sensitivity.** Both rows use the same 918-frame capture. The first scan can skip groups of settled inputs. A repeat visit reuses the measurement. Each movie keeps at most three full timing maps. The on-screen menu-to-label time on a repeat fell from 36.11 to 10.07 ms. A dense input that exits early took up to 0.114 ms longer in a follow-up.
+Both tests used a 918-frame recording. The first time you choose High, the scanner can skip groups of 16 points that have already settled. On a busy clip where the old scan could finish early, the new one took up to 0.114 ms longer.
 
-**Export.** The table uses a timer requesting a callback every 2 ms during a 4K Map export. The window replies above include additional AppKit work. A smaller Interface Map finished 10.7% slower. The app accepts one export at a time and waits on quit.
+Switch back to High and Afterpeak already has the times. It keeps at most three maps per movie, one for each sensitivity. That's why #1 ranks first. The time between choosing High in the menu and seeing the label change fell from 36.11 ms to 10.07 ms.
 
-**Undo.** Two inactive areas share at most 6.5 MiB of cached geometry. Restoring a recent selection avoids a rebuild. Measured from shortcut to visible label, Undo went from 23.78 to 17.85 ms. Redo was about 1 ms slower in the same test.
+### Saving a PNG
 
-**Held frames.** The GPU row measures the sum of command durations at 1920 × 1200 across a clip with one subtle change. There were two distinct draws. The fully moving clips kept every draw. The movie still plays at its recorded speed.
+The timer in the table asked the main queue to run a callback every 2 ms during a 4K Map export. The window test at the top of this page included the work AppKit does to answer a request. That's why the numbers differ.
 
-## Inputs and limits
+Afterpeak saves one image at a time. If you quit, it waits for the write to finish. The smaller Interface example took 10.7% longer to save in Map view, up from 80.44 ms to 89.05 ms.
 
-Bloom is the built-in sample. Relay is the [two-second form animation](./examples/Relay.mov). Interface is a capture of an earlier Afterpeak window. The 918-frame benchmark predates the smaller 30 fps demo in this repository. They have different frame counts.
+### Undoing an area selection
 
-Pressure checks included 4K media, 1,801 frames, over-limit input, repeated imports, delayed and interrupted file delivery, outbound networking denied and 1,000 occupied output names. There is no account backend or hosted database. A delayed file provider is only a stand-in for a slow volume. Intel code ran through translation on Apple silicon. Performance on physical older Macs and remote shares remains unverified.
+The 243.58× figure covers one step that used to cost about 9 ms. Afterpeak now keeps the geometry for up to two recent areas in 6.5 MiB of GPU memory, so it can often reuse a previous view.
 
-[Run the correctness tests](./build.md#develop-with-xcode) · [Read the guide](./guide.md)
+On the Interface example, the time between pressing **⌘Z** and seeing the label change fell from 23.78 ms to 17.85 ms. Redo took about 1 ms longer.
+
+### Playing a movie that holds still
+
+The Subtle clip runs for two seconds and changes once. Afterpeak drew the relief twice across 60 frames. The table shows total GPU time at 1920 × 1200. The movie still takes two seconds to play.
+
+[Relay](./examples/Relay.mov) needed 43 draws for 60 frames. Bloom and the moving 4K clip needed every draw.
+
+## What to check when reviewing the code
+
+The two low-risk changes (#1 and #2) reuse data we can compare directly. For the other three, check what happens when someone quits during a save (#3), how long Metal buffers stay alive (#4) and what happens when a color difference lands exactly on the tolerance (#5).
+
+We ran the benchmarks before moving the code into this public repo. The five merged changes match the code we timed. We later named the SwiftUI state wrapper explicitly so the app would build with Command Line Tools.
+
+## Test conditions
+
+Bloom comes with the app. Relay is the two-second form animation. Interface shows an earlier Afterpeak window. The 918-frame recording predates the shorter 30 fps demo in this repo.
+
+We tried 4K movies, a clip with 1,801 frames, files over the limits, repeated imports and a folder with 1,000 filenames already taken. We also blocked outbound connections and simulated slow or interrupted file delivery. Afterpeak has no accounts or remote database.
+
+We ran Intel code under Rosetta. We haven't measured performance on older Macs, Intel hardware or a live network share.
+
+[Run the tests](./build.md#develop-with-xcode) · [Read the guide](./guide.md)

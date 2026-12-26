@@ -4,7 +4,7 @@
 
 <h1 align="center">Afterpeak</h1>
 
-<p align="center">Turn a screen recording into a 3D map of what finished moving last.</p>
+<p align="center">See what changed last in a screen recording.</p>
 
 <p align="center">
   <a href="#install"><strong>Install on Mac</strong></a> ·
@@ -17,20 +17,20 @@
   <a href="./docs/demo.md">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./docs/images/bloom-dark.webp">
-      <img src="./docs/images/bloom-light.webp" width="100%" alt="Afterpeak shows Bloom as a spiral of raised petals. A pin marks the last petal to settle at 1,600 ms.">
+      <img src="./docs/images/bloom-light.webp" width="100%" alt="A flower on a 3D map. The last petal to settle is the tallest, with a pin at 1,600 ms.">
     </picture>
   </a>
 </p>
 
-A sheet can finish sliding into place while its buttons are still fading in. Afterpeak shows you the gap.
+Drop a recording onto Afterpeak and you'll see a 3D map. The later a spot stopped changing, the higher it sits.
 
-Drop the recording onto Afterpeak. The parts that settle last rise highest. Click a peak to jump to its frame, then step back once to see what changed. Draw a box around the panel to leave out a blinking cursor or a clock.
+Click the tallest peak to see the last change, then press **←** to go back one frame. In [Relay.mov](./docs/examples/Relay.mov), that one step makes a button disappear.
 
-Afterpeak runs locally on your Mac. It reads existing movies and needs no account, network connection or screen recording permission.
+Afterpeak reads the movie on your Mac. It works offline without an account or screen recording permission.
 
 ## Install
 
-You’ll need **macOS 14 or later**, Metal and current Apple Command Line Tools or Xcode. If you have neither, run `xcode-select --install` in Terminal and let the installation finish.
+You'll need a Mac with Metal running macOS 14 or later. If you don't already have Apple's Command Line Tools or Xcode, run `xcode-select --install` in Terminal and wait for it to finish.
 
 ```sh
 git clone --depth 1 https://github.com/whyyagswhy/afterpeak.git
@@ -38,42 +38,48 @@ cd afterpeak
 ./script/install.sh && open ~/Applications/Afterpeak.app
 ```
 
-This is a **source release**. The script compiles Afterpeak on your Mac, signs it locally and puts it in your Applications folder. It leaves an existing copy alone. There’s no notarized installer in this release.
+The script builds and signs the app on your Mac. It stops if you already have a copy in `~/Applications`. There's no notarized download in this release.
 
-Prefer a fixed version or Xcode? See the [build and update guide](./docs/build.md).
+[Install from a ZIP, update an existing copy or build in Xcode](./docs/build.md)
 
-## Try it in ten seconds
+## Try it with Bloom
 
-Afterpeak opens **Bloom**, a two-second sample. Drag to turn it. Click a low petal, then press **P** to jump back to the last change. The peak reads **1,600 ms**. The flower stays still for the last 400 ms.
+Afterpeak opens with a two-second movie of a flower. Drag to turn the flower, then click a low petal and watch the preview jump back. Press **P** to find the last petal to settle. It stops at 1,600 ms, 400 ms before the movie ends.
 
-For your own clip, press **⇧⌘5**, record one action and leave a quiet moment at the end. Drop a local MOV, MP4 or M4V onto the window. The limit is 30 seconds and 1,801 frames.
+For your own clip, press **⇧⌘5** and record one action. Leave a short pause at the end. MOV, MP4 and M4V clips can run up to 30 seconds, with a limit of 1,801 frames.
 
-| Press | What happens |
+| Key | What it does |
 | --- | --- |
-| **1** · **2** · **3** | Switch between Relief, Map and Movie. Drag a rectangle in Map or Movie to study an area. |
-| **Space** · **←** · **→** | Play, pause or step a frame. |
-| **F** · **⌘Z** | Focus around the pin or return to the full frame. Undo a selection. |
-| **⌘E** | Save a PNG with the current view, time and a reference frame. |
+| 1 · 2 · 3 | Switch between Relief, Map and Movie. In Map or Movie, drag a box around the part you want to measure. |
+| Space | Play or pause. |
+| ← · → | Step back or forward one frame. |
+| F | Focus around the pin or go back to the full frame. |
+| ⌘Z | Undo a pin move or selection. |
+| ⌘E | Save a PNG of this view with its timing. |
 
-[All shortcuts](./docs/guide.md#keyboard) · [How the measurement works](./docs/guide.md#what-counts-as-settled)
+[All shortcuts](./docs/guide.md#keyboard) · [How Afterpeak decides a point has settled](./docs/guide.md#what-counts-as-settled)
 
-## A button that arrives late
+## The missing button
 
-Open [Relay.mov](./docs/examples/Relay.mov), the two-second example in this repo. The text rows finish at **700 ms**. The button appears at **1,400 ms**. You can see the gap even if you missed it on playback.
+In Relay, both rows of text are in place at 700 ms. The button in the corner takes another 700 ms to show up. On the map it's the tallest red block.
 
-[![The small button in Relay rises twice as high as the last text row.](./docs/images/relay.webp)](./docs/guide.md#measure-the-gap)
+[![Two long rows sit low on the map. The small red button rises twice as high as the second row.](./docs/images/relay.webp)](./docs/guide.md#measure-the-gap)
 
-[Repeat the measurement](./docs/guide.md#measure-the-gap) · [See the exported plate](./docs/guide.md#export-a-plate)
+[Measure the gap yourself](./docs/guide.md#measure-the-gap) · [See the PNG](./docs/guide.md#save-a-png)
 
-## Under the hood
+If the tallest peak in your clip turns out to be a blinking cursor, switch to Movie and draw a box around the part you care about. Tiny changes can fall between points on the grid. Recording a smaller patch of screen helps.
 
-SwiftUI and AppKit run the window. AVFoundation decodes the movie, Accelerate scales the frames, and Metal draws the relief. The height measures **visible change in the recording**. A small fade can disappear when sampled, and a moving cursor can become the highest point. Afterpeak can show where to look. It can’t identify which function made a frame late.
+Afterpeak tells you where and when the picture changed. To find out why the button took an extra 700 ms, you'll need a profiler or an event trace.
 
 <details>
-<summary>Test coverage and hardware limits</summary>
+<summary>How it works and what we've tested</summary>
 
-The first release passed 55 native tests on Apple silicon. We also checked keyboard navigation, accessibility labels, local imports and PNG exports in the running app. Physical Intel and older Macs, mixed-scale displays, trackpad momentum, an actual sleep and wake cycle, spoken VoiceOver feedback and interruptions on a live network share still need hands-on verification.
+SwiftUI and AppKit handle the window and controls. AVFoundation reads the frames, Accelerate scales them to a grid and Metal draws the relief.
+
+All 55 tests passed on Apple silicon. We checked keyboard controls, accessibility labels, imports and PNG exports in the running app.
+
+We still need to try older Macs and Intel hardware, move the window between displays with different scale factors and check trackpad momentum. We haven't tested an actual sleep and wake cycle, listened to VoiceOver or disconnected a live network share.
 
 </details>
 
-[Development](./CONTRIBUTING.md) · [Performance measurements](./docs/performance.md) · [Release notes](./CHANGELOG.md) · [Press kit](./docs/brand/README.md)
+[Contributing](./CONTRIBUTING.md) · [Performance measurements](./docs/performance.md) · [Release notes](./CHANGELOG.md) · [Press kit](./docs/brand/README.md)
